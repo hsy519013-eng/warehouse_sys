@@ -7,8 +7,10 @@
             "command": "gcc.exe",
             "args": [
                 "-g",
-                "main.c",
-                "utils.c",
+                "-fexec-charset=UTF-8",
+                "*.c",
+                "common\\*.c",
+                "biz\\*.c",
                 "-o",
                 "${workspaceFolder}\\warehouseSYS.exe"
             ],
