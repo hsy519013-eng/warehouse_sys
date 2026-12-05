@@ -1,50 +1,50 @@
 /**
  * @file    error_code.h
- * @brief   全局返回码。所有可能失败的函数返回 int，0 为成功，负值为本文件的码。
- * @author  黄硕
+ * @brief   ȫ�ַ����롣���п���ʧ�ܵĺ������� int��0 Ϊ�ɹ�����ֵΪ���ļ����롣
+ * @author  ��˶
  * @date    2026-12-04
  * @version 1.0.0
- * @note    ERR_ 是域前缀，不归任何业务模块所有，因此不写 WH_ERR_XXX 这类重复。
- *          返回码统一约定见规范表 10-6「返回码统一」行。
+ * @note    ERR_ ����ǰ׺�������κ�ҵ��ģ�����У���˲�д WH_ERR_XXX �����ظ���
+ *          ������ͳһԼ�����淶�� 10-6��������ͳһ���С�
  */
 
 #ifndef WMS_ERROR_CODE_H
 #define WMS_ERROR_CODE_H
 
 /*
- * 命名约定（表 10-3 枚举值行 + 表 10-6）
- *   全部 ERR_ 开头，全大写下划线，语义完整
- *   禁止：ERR_1 / E_FAIL / RET_ERR / errCode 这类编号或无义名
- *   禁止：按业务模块再分一层前缀（ERR_WH_NOT_FOUND），模块差异靠 msg 表达
+ * ����Լ������ 10-3 ö��ֵ�� + �� 10-6��
+ *   ȫ�� ERR_ ��ͷ��ȫ��д�»��ߣ���������
+ *   ��ֹ��ERR_1 / E_FAIL / RET_ERR / errCode �����Ż�������
+ *   ��ֹ����ҵ��ģ���ٷ�һ��ǰ׺��ERR_WH_NOT_FOUND����ģ����쿿 msg ����
  *
- * 待登记返回码（值为建议编号，编码时定稿）
- *   ERR_OK              0     成功
- *   ERR_NULL_PTR       -1     空指针入参
- *   ERR_INVALID_ARG    -2     参数越界或格式非法
- *   ERR_NOT_FOUND      -3     记录不存在
- *   ERR_BAD_STATE      -4     当前状态不允许该操作
- *   ERR_DUP_KEY        -5     主键重复
- *   ERR_NO_PERM        -6     权限不足
- *   ERR_STOCK_SHORT    -7     库存不足
- *   ERR_IO             -8     文件读写失败
- *   ERR_NO_MEM         -9     内存分配失败
- *   ERR_BUF_SMALL     -10     出参缓冲不足
- *   ERR_CONFIG        -11     配置项缺失或非法
+ * ���ǼǷ����루ֵΪ�����ţ�����ʱ���壩
+ *   ERR_OK              0     �ɹ�
+ *   ERR_NULL_PTR       -1     ��ָ�����
+ *   ERR_INVALID_ARG    -2     ����Խ����ʽ�Ƿ�
+ *   ERR_NOT_FOUND      -3     ��¼������
+ *   ERR_BAD_STATE      -4     ��ǰ״̬�������ò���
+ *   ERR_DUP_KEY        -5     �����ظ�
+ *   ERR_NO_PERM        -6     Ȩ�޲���
+ *   ERR_STOCK_SHORT    -7     ��治��
+ *   ERR_IO             -8     �ļ���дʧ��
+ *   ERR_NO_MEM         -9     �ڴ����ʧ��
+ *   ERR_BUF_SMALL     -10     ���λ��岻��
+ *   ERR_CONFIG        -11     ������ȱʧ��Ƿ�
  */
 
 enum {
-    ERR_OK = 0,             // 成功
-    ERR_NULL_PTR = -1,      // 空指针入参
-    ERR_INVALID_ARG = -2,   // 参数越界或格式非法
-    ERR_NOT_FOUND = -3,     // 记录不存在
-    ERR_BAD_STATE = -4,     // 当前状态不允许该操作
-    ERR_DUP_KEY = -5,       // 主键重复
-    ERR_NO_PERM = -6,       // 权限不足
-    ERR_STOCK_SHORT = -7,   // 库存不足
-    ERR_IO = -8,            // 文件读写失败
-    ERR_NO_MEM = -9,        // 内存分配失败
-    ERR_BUF_SMALL = -10,    // 出参缓冲不足
-    ERR_CONFIG = -11        // 配置项缺失或非法
+    ERR_OK = 0,             // �ɹ�
+    ERR_NULL_PTR = -1,      // ��ָ�����
+    ERR_INVALID_ARG = -2,   // ����Խ����ʽ�Ƿ�
+    ERR_NOT_FOUND = -3,     // ��¼������
+    ERR_BAD_STATE = -4,     // ��ǰ״̬�������ò���
+    ERR_DUP_KEY = -5,       // �����ظ�
+    ERR_NO_PERM = -6,       // Ȩ�޲���
+    ERR_STOCK_SHORT = -7,   // ��治��
+    ERR_IO = -8,            // �ļ���дʧ��
+    ERR_NO_MEM = -9,        // �ڴ����ʧ��
+    ERR_BUF_SMALL = -10,    // ���λ��岻��
+    ERR_CONFIG = -11        // ������ȱʧ��Ƿ�
 };
 
 #endif /* WMS_ERROR_CODE_H */
