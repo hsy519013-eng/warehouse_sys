@@ -1,8 +1,8 @@
 /**
  * @file    log.h
  * @brief   运行日志：面向排查的细节（函数名、行号、错误码）落盘。
- * @author  [姓名]
- * @date    2026-12-04
+ * @author  黄硕
+ * @date    2026-12-06
  * @version 1.0.0
  * @note    规范表 10-6「文案分层」：面向用户的话进 msg（中文短句），面向排查的细节
  *          进本模块。两个通道不得混用——把错误码写进 msg 给用户看，或把中文客套话
@@ -14,7 +14,6 @@
 
 #include <stddef.h>
 
-#include "error_code.h"
 
 /*
  * 命名约定（表 10-3 函数行 + 全局行）
@@ -29,5 +28,9 @@
  *   log_close     关闭句柄，指针置 NULL。close 不在白名单，但「关闭」改写成 save 会
  *                 被读成写盘，属 README 第四节第 5 条 b 项允许的登记型扩展，与 csv_free 同性质
  */
+
+int log_init(const char *log_path);
+int log_save(const char *p_func, int line, int err_code, const char *p_note);
+int log_close(void);
 
 #endif /* WMS_LOG_H */

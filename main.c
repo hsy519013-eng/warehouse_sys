@@ -1,7 +1,7 @@
 /**
  * @file    main.c
  * @brief   程序入口：统一代码页、载入配置、主菜单分发。
- * @author  [姓名]
+ * @author  黄硕
  * @date    2026-12-04
  * @version 1.0.0
  * @note    本文件既不属于公共层也不属于业务层，只做装配，不放业务判断。
@@ -30,3 +30,12 @@
  *   只做四件事：设置代码页 -> log_init -> cfg_load -> 主菜单循环；
  *   菜单分支调用各 biz 模块的入口函数，业务判断一律不进 main（表 10-7 单函数 60 行）；
  *   main 是唯一允许调用 exit 的位置（表 10-6「禁止进程退出」的唯一例外）。 */
+
+int main(int argc, char *argv[])
+{
+    printf("程序启动\n");
+    log_init("./warehouse_sys.log");
+    log_save(__func__, __LINE__, ERR_OK, "程序启动");
+    log_close();
+    system("pause");
+}

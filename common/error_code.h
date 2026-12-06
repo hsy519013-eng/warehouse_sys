@@ -32,19 +32,20 @@
  *   ERR_CONFIG        -11     配置项缺失或非法
  */
 
-enum {
+enum ERROR_CODE{
     ERR_OK = 0,             // 成功
-    ERR_NULL_PTR = -1,      // 空指针入参
-    ERR_INVALID_ARG = -2,   // 参数越界或格式非法
-    ERR_NOT_FOUND = -3,     // 记录不存在
-    ERR_BAD_STATE = -4,     // 当前状态不允许该操作
-    ERR_DUP_KEY = -5,       // 主键重复
-    ERR_NO_PERM = -6,       // 权限不足
-    ERR_STOCK_SHORT = -7,   // 库存不足
-    ERR_IO = -8,            // 文件读写失败
-    ERR_NO_MEM = -9,        // 内存分配失败
-    ERR_BUF_SMALL = -10,    // 出参缓冲不足
-    ERR_CONFIG = -11        // 配置项缺失或非法
+    ERR_NULL_PTR = -519,    // 空指针入参
+    ERR_INVALID_ARG,        // 参数越界或格式非法
+    ERR_OVERFLOW,           // 数字可能溢出
+    ERR_NOT_FOUND,          // 记录不存在
+    ERR_BAD_STATE,          // 当前状态不允许该操作
+    ERR_DUP_KEY,            // 主键重复
+    ERR_NO_PERM,            // 权限不足
+    ERR_STOCK_SHORT,        // 库存不足
+    ERR_IO,                 // 文件读写失败
+    ERR_NO_MEM,             // 内存分配失败
+    ERR_BUF_SMALL,          // 出参缓冲不足
+    ERR_CONFIG              // 配置项缺失或非法
 };
 
 #endif /* WMS_ERROR_CODE_H */

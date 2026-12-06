@@ -1,8 +1,8 @@
 /**
  * @file    str.h
  * @brief   字符串工具：裁剪、查找、格式化。公共层，不依赖任何业务模块。
- * @author  [姓名]
- * @date    2026-12-04
+ * @author  黄硕
+ * @date    2026-12-06
  * @version 1.0.0
  * @note    str_trim 是规范（七）正文直接指定的固定名，虽 trim 不在表 10-3 的动词
  *          白名单内，仍照用；已登记在 README「规范内部不一致」一节。同族新增函数
@@ -26,5 +26,7 @@
  *   str_format    按格式写入缓冲，内部 snprintf 并检查返回值
  *   str_load      从文件读一行到缓冲，内部 fgets
  */
+
+int str_format(char *const dest, int cap, const char *fstr, ...);
 
 #endif /* WMS_STR_H */

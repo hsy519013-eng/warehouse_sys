@@ -1,8 +1,8 @@
 /**
  * @file    config.h
  * @brief   编译期常量与权限开关。只放 #define，不放运行时配置项。
- * @author  [姓名]
- * @date    2026-12-04
+ * @author  黄硕
+ * @date    2026-12-05
  * @version 1.0.0
  * @note    与 biz/cfg.h 的分工（解决 config / conf / sysconf 一义多名）：
  *          本文件 = 编译期就定死、运行中不改的值（容量上限、比例阈值、路径长度）
@@ -43,5 +43,9 @@
  *   PERM_USR_UPDATE        用户与权限维护
  *   PERM_NOTICE_SUBMIT     通知公告发布
  */
+
+#define WMS_NUM_HIGH_LIMIT 0x3f3f3f3f
+#define WMS_NUM_LOW_LIMIT 0xc0c0c0c0
+#define WMS_MSG_CAP 128
 
 #endif /* WMS_CONFIG_H */
