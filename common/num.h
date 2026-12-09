@@ -26,4 +26,7 @@
  *   金额一律按「分」传递（int），不得用浮点累加（规范（四）注释示例）
  */
 
+int num_parse_int(const char *text, int *p_value);
+int num_parse_double(const char *text, double *p_value);
+
 #endif /* WMS_NUM_H */
