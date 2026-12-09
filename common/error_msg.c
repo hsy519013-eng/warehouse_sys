@@ -1,6 +1,6 @@
 /**
  * @file    error_msg.c
- * @brief   错误码转中文短句的实现。标识符命名要求见 error_msg.h 顶部注释块。
+ * @brief   错误码转中文短句的实现。
  * @author  黄硕
  * @date    2026-12-04
  * @version 1.0.0
@@ -11,11 +11,19 @@
 #include <stdio.h>
 #include "error_code.h"
 #include "config.h"
+#include "str.h"
 
-/* TODO([姓名], 2026-12-04): 按 error_msg.h 登记的清单实现函数体。
- *   msg 缓冲容量取 WMS_MSG_CAP，写入前先 memset 为 0（表 10-6「出参先置默认」）；
- *   中文短句面向用户，不带错误码数字与函数名——那些归 log_save。 */
-
+/**
+ * @brief  把返回码转成中文短句写入 msg 缓冲。
+ * @param[in]  err_code  错误码，取自 error_code.h
+ * @param[out] msg       接收中文短句的缓冲，写入前先置为空串
+ * @param[in]  cap       msg 的容量（字节，含结尾 '\0'）
+ * @return  ERR_OK 成功；ERR_NULL_PTR msg 为空指针；
+ *          ERR_INVALID_ARG cap 不为正，或 err_code 无对应文案；
+ *          ERR_OVERFLOW err_code 或 cap 超出允许上限；
+ *          ERR_BUF_SMALL 短句长度超出 cap
+ * @note    文案面向用户，不带错误码数字与函数名——那些归 log_save。
+ */
 int err_format(int err_code, char *msg, int cap)
 {
     if (err_code > WMS_NUM_HIGH_LIMIT || err_code < WMS_NUM_LOW_LIMIT || cap > WMS_NUM_HIGH_LIMIT) {
@@ -76,6 +84,12 @@ int err_format(int err_code, char *msg, int cap)
     return str_format(msg, cap, "%s", msg_temp);
 }
 
+/**
+ * @brief  把错误码转成中文短句，按【警告】前缀打到控制台。
+ * @param[in]  err_code  错误码，取自 error_code.h
+ * @return  ERR_OK 已打印；其余为 err_format 的失败码，此时只打印兜底提示
+ * @note    短句取不到时屏幕只给"未知错误"，细节交给 log_save。
+ */
 int err_print(int err_code)
 {
     char msg[WMS_MSG_CAP] = "";
@@ -88,6 +102,13 @@ int err_print(int err_code)
     return ERR_OK;
 }
 
+/**
+ * @brief  把错误码转成中文短句，拼上操作名后按【警告】前缀打印。
+ * @param[in]  err_code  错误码，取自 error_code.h
+ * @param[in]  action    正在执行的操作名，如"添加仓库"；为 NULL 时不拼操作名
+ * @return  ERR_OK 已打印；其余为 err_format 的失败码，此时只打印兜底提示
+ * @note    打印格式固定为「短句 : 操作名」，前缀与冒号由本函数统一给出。
+ */
 int err_print_action(int err_code, const char *action)
 {
     char msg[WMS_MSG_CAP] = "";

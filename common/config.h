@@ -47,5 +47,6 @@
 #define WMS_NUM_HIGH_LIMIT 0x3f3f3f3f
 #define WMS_NUM_LOW_LIMIT 0xc0c0c0c0
 #define WMS_MSG_CAP 128
+#define WMS_INPUT_CAP 512
 
 #endif /* WMS_CONFIG_H */

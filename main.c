@@ -15,6 +15,8 @@
 #include "common/error_code.h"
 #include "common/log.h"
 #include "common/types.h"
+#include "common/error_msg.h"
+#include "common/menu.h"
 
 #include "biz/cfg.h"
 #include "biz/inbound.h"
@@ -33,9 +35,9 @@
 
 int main(int argc, char *argv[])
 {
-    printf("程序启动\n");
     log_init("./warehouse_sys.log");
     log_save(__func__, __LINE__, ERR_OK, "程序启动");
+    print_mainPage_menu();
     log_close();
     system("pause");
 }

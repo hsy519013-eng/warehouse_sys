@@ -10,13 +10,97 @@
 #include <stdio.h>
 #include <stddef.h>
 #include <stdarg.h>
+#include <stdlib.h>
 #include "error_code.h"
+#include "config.h"
 
 /* TODO([姓名], 2026-12-04): 按 str.h 登记的清单实现函数体。
  *   文件私有的辅助函数与变量一律 s_ 前缀（表 10-3 静态行）；
  *   读一行只用 fgets，不得出现 gets / strcpy / strcat / sprintf（规范（七））。 */
 
-int str_format(char *const dest, int cap, const char *fstr, ...)
+int str_len(const char *str)
+{
+    if (str == NULL) {
+        return ERR_NULL_PTR;
+    }
+    int len_cnt = 0;
+    for (; *str != '\0'; str++) {
+        len_cnt++;
+    }
+    return len_cnt;
+}
+
+int str_copy(char *dest, const char *src, int start, int end)
+{
+    if (dest == NULL && src == NULL) {
+        return ERR_NULL_PTR;
+    }
+    if (end >= 0 && end < start || end < 0 && str_len(src) + end < start) {
+        return ERR_INVALID_ARG;
+    }
+    const char *src_start_temp = src + start;
+    const char *src_end_temp = end < 0 ? src + str_len(src) + end : src + end;
+    const char *p_src_temp = src_start_temp;
+    char *p_dest_temp = dest;
+    while(p_src_temp != src_end_temp) {
+        *p_dest_temp++ = *p_src_temp++;
+    }
+    *p_dest_temp++ = *src_end_temp;
+    *p_dest_temp = '\0';
+    return p_dest_temp - dest;
+}
+
+int str_trim(char *raw)
+{
+    if (raw == NULL) {
+        return ERR_NULL_PTR;
+    }
+    int start = -1;
+    int end = 0;
+    for (int i = 0; i < str_len(raw); i++) {
+        if (start == -1 && raw[i] != ' ' && raw[i] != '\n' && raw[i] != '\r') {
+            start = i;
+        }
+        if (raw[i] != ' ' && raw[i] != '\n' && raw[i] != '\r') {
+            end = i;
+        }
+    }
+    if (start == -1) {
+        *raw = '\0';
+    } else {
+        char *raw_temp = (char *)malloc((str_len(raw) + 1) * sizeof(char));
+        str_copy(raw_temp, raw, 0, -1);
+        str_copy(raw, raw_temp, start, end);
+    }
+    return ERR_OK;
+}
+
+int str_find(const char *haystack, const char *needle)
+{
+    if (haystack == NULL || needle == NULL) {
+        return ERR_NULL_PTR;
+    }
+    const char *p_start = haystack;
+    for (; *p_start != '\0'; p_start++) {
+        if (*p_start == *needle) {
+            const char *p_haystack_temp = p_start;
+            const char *p_needle_temp = needle;
+            int is_equal = 1;
+            for (; ; p_haystack_temp++, p_needle_temp++) {
+                if (*p_haystack_temp == '\0' || *p_needle_temp == '\0' || *p_haystack_temp != *p_needle_temp) {
+                    is_equal = 0;
+                    break;
+                }
+            }
+            if (is_equal) {
+                return p_start - haystack;
+            }
+        }
+    }
+    return -1;
+}
+
+int str_format(char *dest, int cap, const char *fstr, ...)
 {
     if (dest == NULL) {
         return ERR_NULL_PTR;
@@ -32,4 +116,32 @@ int str_format(char *const dest, int cap, const char *fstr, ...)
     } else {
         return ERR_OK;
     }
+}
+
+int str_load(char *input, int size)
+{
+    if (input == NULL) {
+        return ERR_NULL_PTR;
+    }
+    if (size < WMS_NUM_LOW_LIMIT || size > WMS_NUM_LOW_LIMIT) {
+        return ERR_OVERFLOW;
+    } else if (size <= 0) {
+        return ERR_BUF_SMALL;
+    }
+    if (fgets(input, size, stdin) == NULL) {
+        return ERR_IO;
+    }
+    int len = str_len(input);
+    if (len > 0 && input[len - 1] == '\n' || input[len - 1] == '\r') {
+        input[--len] = '\0';
+    } else if (!feof(stdin)) {
+        while (1) {
+            char ch = getchar();
+            if (ch == '\n' || ch == '\r' || feof(stdin)) {
+                break;
+            }
+        }
+        return ERR_BUF_SMALL;
+    }
+    return ERR_OK;
 }

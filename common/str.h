@@ -27,6 +27,11 @@
  *   str_load      从文件读一行到缓冲，内部 fgets
  */
 
-int str_format(char *const dest, int cap, const char *fstr, ...);
+int str_len(const char *str);
+int str_copy(char *dest, const char *src, int start, int end);
+int str_trim(char *raw);
+int str_find(const char *haystack, const char *needle);
+int str_format(char *dest, int cap, const char *fstr, ...);
+int str_load(char *input, int size);
 
 #endif /* WMS_STR_H */
