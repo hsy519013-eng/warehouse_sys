@@ -48,5 +48,11 @@
 #define WMS_NUM_LOW_LIMIT 0xc0c0c0c0
 #define WMS_MSG_CAP 128
 #define WMS_INPUT_CAP 512
+#define WMS_CODE_LEN 64
+#define WMS_NAME_LEN 64
+#define WMS_TABLE_CAP 32
+#define WMS_TABLE_LEN 32
+#define WMS_MAX_LINES 512
+#define WMS_EPS 1e-5
 
 #endif /* WMS_CONFIG_H */

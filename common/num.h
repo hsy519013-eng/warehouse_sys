@@ -26,7 +26,14 @@
  *   金额一律按「分」传递（int），不得用浮点累加（规范（四）注释示例）
  */
 
+int num_min_int(int left, int right);
+int num_max_int(int left, int right);
+double num_min_double(double left, double right);
+double num_max_double(double left, double right);
+int num_cmp_double(double left, double right, double eps);
+int num_len(int num);
 int num_parse_int(const char *text, int *p_value);
 int num_parse_double(const char *text, double *p_value);
+int num_format(int value, char *text, int limit, const char *mask);
 
 #endif /* WMS_NUM_H */

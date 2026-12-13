@@ -8,6 +8,8 @@
 
 #include "num.h"
 #include <stddef.h>
+#include <stdlib.h>
+#include <math.h>
 #include "error_code.h"
 #include "str.h"
 #include "config.h"
@@ -15,6 +17,48 @@
 /* TODO([姓名], 2026-12-04): 按 num.h 登记的清单实现函数体。
  *   内部一律 strtol / strtoll 并检查 endptr，不得用 atoi（规范（七）禁用清单）；
  *   解析失败的出参先置默认值（表 10-6「出参先置默认」）。 */
+
+
+int num_min_int(int left, int right)
+{
+    return left < right ? left : right;
+}
+
+int num_max_int(int left, int right)
+{
+    return left > right ? left : right;
+}
+
+double num_min_double(double left, double right)
+{
+    return left < right ? left : right;
+}
+
+double num_max_double(double left, double right)
+{
+    return left > right ? left : right;
+}
+
+int num_cmp_double(double left, double right, double eps)
+{
+    if (fabs(left - right) < eps) {
+        return 0;
+    } else if (left > right) {
+        return 1;
+    } else {
+        return -1;
+    }
+}
+
+int num_len(int num)
+{
+    int len = 0;
+    while (num) {
+        len++;
+        num /= 10;
+    }
+    return len;
+}
 
 int num_parse_int(const char *text, int *p_value)
 {
@@ -82,4 +126,35 @@ int num_parse_double(const char *text, double *p_value)
         return ERR_OVERFLOW;
     }
     return ERR_OK;
+}
+
+int num_format(int value, char *text, int limit, const char *mask)
+{
+    if (text == NULL) {
+        return ERR_NULL_PTR;
+    }
+    if (limit < 0) {
+        return ERR_INVALID_ARG;
+    } else if (limit == 0) {
+        *text = '\0';
+        return ERR_OK;
+    }
+    char *buf = (char*)malloc(sizeof(char) * (num_len(value) + 1));
+    for (int i = num_len(value) - 1; i >= 0; i--) {
+        buf[i] = value % 10 - '0';
+        value /= 10;
+    }
+    buf[num_len(value)] = '\0';
+    str_copy(text, buf, 0, num_min(num_len(value) - 1, limit - 1));
+    if (mask == NULL) {
+        return ERR_OK;
+    } else {
+        int mask_len = str_len(mask);
+        if (limit < mask_len) {
+            return ERR_BUF_SMALL;
+        }
+        str_copy(text + (str_len(text) - mask_len), mask, 0, str_len(mask) - 1);
+        return ERR_OK;
+    }
+    // return ERR_OK;
 }

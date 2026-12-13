@@ -32,7 +32,7 @@
  *   ERR_CONFIG        -11     配置项缺失或非法
  */
 
-enum ERROR_CODE{
+enum ErrorCode{
     ERR_OK = 0,             // 成功
     ERR_NULL_PTR = -519,    // 空指针入参
     ERR_INVALID_ARG,        // 参数越界或格式非法

@@ -47,7 +47,7 @@ int str_copy(char *dest, const char *src, int start, int end)
     }
     *p_dest_temp++ = *src_end_temp;
     *p_dest_temp = '\0';
-    return p_dest_temp - dest;
+    return ERR_OK;
 }
 
 int str_trim(char *raw)
@@ -143,5 +143,31 @@ int str_load(char *input, int size)
         }
         return ERR_BUF_SMALL;
     }
+    return ERR_OK;
+}
+
+int str_reverse(char *dest, const char *src)
+{
+    if (dest == NULL || src == NULL) {
+        return ERR_NULL_PTR;
+    }
+    char *src_temp = (char*)malloc(sizeof(char) * (str_len(src) + 1));
+    int src_len = str_len(src);
+    for (int i = 0; i < src_len; i++) {
+        dest[i] = src_temp[src_len - i - 1];
+    }
+    dest[src_len] = '\0';
+    return ERR_OK;
+}
+
+int str_mask(char *text, const char *mask)
+{
+    if (text == NULL || mask == NULL) {
+        return ERR_NULL_PTR;
+    }
+    if (str_len(text) < str_len(mask)) {
+        return ERR_BUF_SMALL;
+    }
+    str_copy(text + (str_len(text) - str_len(mask)), mask, 0, str_len(mask) - 1);
     return ERR_OK;
 }

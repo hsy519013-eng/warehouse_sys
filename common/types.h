@@ -14,6 +14,7 @@
 #define WMS_TYPES_H
 
 #include <stddef.h>
+#include "config.h"
 
 /*
  * 命名约定（表 10-3 结构体类型行 / 表 10-4 字段行）
@@ -37,5 +38,68 @@
  *                  Role          usr_   角色与权限位
  *   通知（H）      Notice        notice_
  */
+
+typedef enum OrderType {
+    PURCHASE,
+    SELLING
+} OrderType;
+
+typedef struct Date {
+    int year;
+    int month;
+    int day;
+} Date;
+
+typedef struct Warehouse {
+    char code[WMS_CODE_LEN];
+    char name[WMS_NAME_LEN];
+    int location;
+    int area;
+    char manager[WMS_NAME_LEN];
+} Warehouse;
+
+typedef struct StockItem {
+    char code[WMS_CODE_LEN];
+    char name[WMS_NAME_LEN];
+    char specification[WMS_NAME_LEN];
+    int quantity;
+    int purchase_price;
+    int selling_price;
+    char location[WMS_NAME_LEN];
+} StockItem;
+
+typedef struct Goods {
+    char name[WMS_NAME_LEN];
+    char specification[WMS_NAME_LEN];
+    int quantity;
+    int price;
+} Goods;
+
+typedef struct Order {
+    char code[WMS_CODE_LEN];
+    OrderType type;
+    Date date;
+    char partner[WMS_NAME_LEN];
+    Goods goods;
+} Order;
+
+typedef struct InboundNote {
+    Order order;
+    char manager[WMS_NAME_LEN];
+    char source[WMS_NAME_LEN];
+} InboundNote;
+
+typedef struct OutboundNote {
+    Order order;
+    char reciever[WMS_NAME_LEN];
+    char destination[WMS_NAME_LEN];
+} OutboundNote;
+
+typedef struct Table {
+    char th[WMS_TABLE_CAP][WMS_TABLE_LEN]; // table header
+    char td[WMS_MAX_LINES][WMS_TABLE_CAP][WMS_TABLE_LEN]; // table data
+} Table;
+
+
 
 #endif /* WMS_TYPES_H */
