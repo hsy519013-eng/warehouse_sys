@@ -30,10 +30,11 @@
 int str_len(const char *str);
 int str_copy(char *dest, const char *src, int start, int end);
 int str_reverse(char *dest, const char *src);
+int str_repeat(char *text, const char *raw, int times);
 int str_trim(char *raw);
 int str_find(const char *haystack, const char *needle);
 int str_format(char *dest, int cap, const char *fstr, ...);
 int str_load(char *input, int size);
-int str_mask(char *text, const char *mask);
+int str_mask(char *text, int limit, const char *mask);
 
 #endif /* WMS_STR_H */

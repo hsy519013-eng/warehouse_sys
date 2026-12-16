@@ -50,6 +50,22 @@ int str_copy(char *dest, const char *src, int start, int end)
     return ERR_OK;
 }
 
+int str_repeat(char *text, const char *raw, int times)
+{
+    if (text == NULL || raw == NULL) {
+        return ERR_NULL_PTR;
+    }
+    if (times <= 0) {
+        return ERR_INVALID_ARG;
+    }
+    char *repeated_text = (char*)malloc(sizeof(char) * times * str_len(raw) + 1);
+    for (int i = 0; i < times; i++) {
+        str_copy(repeated_text + i * str_len(raw), raw, 0, -1);
+    }
+    str_copy(text, repeated_text, 0, -1);
+    return ERR_OK;
+}
+
 int str_trim(char *raw)
 {
     if (raw == NULL) {
@@ -160,7 +176,7 @@ int str_reverse(char *dest, const char *src)
     return ERR_OK;
 }
 
-int str_mask(char *text, const char *mask)
+int str_mask(char *text, int limit, const char *mask)
 {
     if (text == NULL || mask == NULL) {
         return ERR_NULL_PTR;
@@ -168,6 +184,8 @@ int str_mask(char *text, const char *mask)
     if (str_len(text) < str_len(mask)) {
         return ERR_BUF_SMALL;
     }
-    str_copy(text + (str_len(text) - str_len(mask)), mask, 0, str_len(mask) - 1);
+    if (str_len(text) > limit) {
+        str_copy(text + (str_len(text) - str_len(mask) - 1), mask, 0, str_len(mask) - 1);
+    }
     return ERR_OK;
 }

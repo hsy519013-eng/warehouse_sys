@@ -54,5 +54,7 @@
 #define WMS_TABLE_LEN 32
 #define WMS_MAX_LINES 512
 #define WMS_EPS 1e-5
+#define WMS_TABLE_WIDTH 13
+#define WMS_TABLE_WIDTH_FORMAT "13"
 
 #endif /* WMS_CONFIG_H */

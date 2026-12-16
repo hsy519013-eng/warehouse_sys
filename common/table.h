@@ -12,7 +12,6 @@
 #define WMS_TABLE_H
 
 #include <stddef.h>
-
 #include "types.h"
 
 /*
@@ -27,5 +26,12 @@
  *   table_print_line     打印分隔线
  *   table_format         按列宽把一行拼进缓冲（无输出，纯格式化）
  */
+
+int table_print_header(const Table *table);
+int table_print_row(const Table *table, int row);
+int table_print_splitline(const Table *table);
+int table_print_all(const Table *table);
+int table_get_column_by_name(const Table *table, const char *column_name, int column_list[], int *rows);
+int table_get_column_by_index(const Table *table, int column_ind, int column_list[], int *rows);
 
 #endif /* WMS_TABLE_H */

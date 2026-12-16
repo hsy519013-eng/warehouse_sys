@@ -17,6 +17,8 @@
 #include "common/types.h"
 #include "common/error_msg.h"
 #include "common/menu.h"
+#include "common/types.h"
+#include "common/table.h"
 
 #include "biz/cfg.h"
 #include "biz/inbound.h"
@@ -37,7 +39,12 @@ int main(int argc, char *argv[])
 {
     log_init("./warehouse_sys.log");
     log_save(__func__, __LINE__, ERR_OK, "程序启动");
-    print_mainPage_menu();
+    // print_mainPage_menu();
+    Table table_test = {3, 3, {"001", "002", "003"}, 
+        {{"小明", "18", "1333322222223"},
+        {"小黄", "6", "100992999390"},
+        {"小许", "19", "12347773627"}}};
+    table_print_all(&table_test);
     log_close();
     system("pause");
 }

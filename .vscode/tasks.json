@@ -12,7 +12,8 @@
                 "common\\*.c",
                 "biz\\*.c",
                 "-o",
-                "${workspaceFolder}\\warehouseSYS.exe"
+                "${workspaceFolder}\\warehouseSYS.exe",
+                "-std=c99"
             ],
             "options": {
                 "cwd": "${workspaceFolder}"

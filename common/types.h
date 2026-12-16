@@ -96,6 +96,8 @@ typedef struct OutboundNote {
 } OutboundNote;
 
 typedef struct Table {
+    int column;
+    int data_row;
     char th[WMS_TABLE_CAP][WMS_TABLE_LEN]; // table header
     char td[WMS_MAX_LINES][WMS_TABLE_CAP][WMS_TABLE_LEN]; // table data
 } Table;

@@ -65,17 +65,19 @@ int num_parse_int(const char *text, int *p_value)
     if (text == NULL) {
         return ERR_NULL_PTR;
     }
-    str_trim(text);
-    int len = str_len(text);
+    char *num_text = (char*)malloc(sizeof(char) * str_len(text) + 1);
+    str_copy(num_text, text, 0, -1);
+    str_trim(num_text);
+    int len = str_len(num_text);
     int is_neg = 0;
     *p_value = 0;
     for (int i = 0; i < len; i++) {
-        if (i == 0 && text[i] == '-') {
+        if (i == 0 && num_text[i] == '-') {
             is_neg = 1;
             continue;
         }
-        if (text[i] >= '0' && text[i] <= '9') {
-            *p_value += *p_value * 10 + text[i] - '0';
+        if (num_text[i] >= '0' && num_text[i] <= '9') {
+            *p_value += *p_value * 10 + num_text[i] - '0';
         } else {
             return ERR_INVALID_ARG;
         }
@@ -94,25 +96,27 @@ int num_parse_double(const char *text, double *p_value)
     if (text == NULL) {
         return ERR_NULL_PTR;
     }
-    str_trim(text);
-    int len = str_len(text);
+    char *num_text = (char*)malloc(sizeof(char) * str_len(text) + 1);
+    str_copy(num_text, text, 0, -1);
+    str_trim(num_text);
+    int len = str_len(num_text);
     int is_neg = 0;
     int in_deci = 0;
     double deci_part = 0;
     *p_value = 0;
     for (int i = 0; i < len; i++) {
-        if (i == 0 && text[i] == '-') {
+        if (i == 0 && num_text[i] == '-') {
             is_neg = 1;
             continue;
         }
-        if (text[i] >= '0' && text[i] <= '9') {
+        if (num_text[i] >= '0' && num_text[i] <= '9') {
             if (!in_deci) {
-                *p_value = *p_value * 10 + text[i] - '0';
+                *p_value = *p_value * 10 + num_text[i] - '0';
             } else {
-                *p_value += (text[i] - '0') * deci_part;
+                *p_value += (num_text[i] - '0') * deci_part;
                 deci_part /= 10;
             }
-        } else if (in_deci == 0 && text[i] == '.') {
+        } else if (in_deci == 0 && num_text[i] == '.') {
             deci_part = 0.1;
             in_deci = 1;
         } else {
@@ -145,7 +149,7 @@ int num_format(int value, char *text, int limit, const char *mask)
         value /= 10;
     }
     buf[num_len(value)] = '\0';
-    str_copy(text, buf, 0, num_min(num_len(value) - 1, limit - 1));
+    str_copy(text, buf, 0, num_min_int(num_len(value) - 1, limit - 1));
     if (mask == NULL) {
         return ERR_OK;
     } else {
