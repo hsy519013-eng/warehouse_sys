@@ -19,6 +19,8 @@
 #include "common/menu.h"
 #include "common/types.h"
 #include "common/table.h"
+#include "common/csv.h"
+#include "common/str.h"
 
 #include "biz/cfg.h"
 #include "biz/inbound.h"
@@ -39,12 +41,12 @@ int main(int argc, char *argv[])
 {
     log_init("./warehouse_sys.log");
     log_save(__func__, __LINE__, ERR_OK, "程序启动");
-    // print_mainPage_menu();
-    Table table_test = {3, 3, {"001", "002", "003"}, 
-        {{"小明", "18", "1333322222223"},
-        {"小黄", "6", "100992999390"},
-        {"小许", "19", "12347773627"}}};
-    table_print_all(&table_test);
+    menu_print_main(NULL);
+    // Table *table_test = (Table*)malloc(sizeof(Table));
+    // printf("csv_load_return_code: %d\n", csv_load(table_test, "./csv/warehouse.csv"));
+    // table_print_all(table_test);
+    // csv_save(table_test, "./csv/warehouse.csv");
+    // csv_free(&table_test);
     log_close();
     system("pause");
 }

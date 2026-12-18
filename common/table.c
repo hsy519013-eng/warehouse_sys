@@ -17,6 +17,54 @@
  *   单行输出不超过 80 列（总则 4）；中文列宽按显示宽度而非字节数计算；
  *   不使用 ANSI 颜色转义，强调靠【警告】这类文字前缀（规范（七））。 */
 
+int table_parse_head(Table *table, const char *raw)
+{
+    if (table == NULL || raw == NULL) {
+        return ERR_NULL_PTR;
+    }
+    table->column = 0;
+    table->data_row = 0;
+    int find_start = 0;
+    while(1) {
+        int comma_ind = str_find(raw + find_start, ",");
+        if (comma_ind >= 0) {
+            str_copy(table->th[table->column++], raw, find_start, find_start + comma_ind - 1);
+            find_start += comma_ind + 1;
+        } else {
+            comma_ind = str_find(raw + find_start, "\n");
+            if (comma_ind >= 0) {
+                str_copy(table->th[table->column++], raw, find_start, find_start + comma_ind - 1);
+                break;
+            } else {
+                return ERR_BUF_SMALL;
+            }
+        }
+    }
+    return ERR_OK;
+}
+
+int table_parse_row(Table *table, const char *raw)
+{
+    if (table == NULL || raw == NULL) {
+        return ERR_NULL_PTR;
+    }
+    int find_start = 0;
+    for (int i = 0; i < table->column; i++) {
+        int comma_ind = str_find(raw + find_start, ",");
+        if (comma_ind < 0) {
+            comma_ind = str_find(raw + find_start, "\n");
+            if (comma_ind < 0) {
+                str_copy(table->td[table->data_row][i], "", 0, -1);
+                continue;
+            }
+        }
+        str_copy(table->td[table->data_row][i], raw, find_start, find_start + comma_ind - 1);
+        find_start += comma_ind + 1;
+    }
+    table->data_row++;
+    return ERR_OK;
+}
+
 int table_print_header(const Table *table)
 {
     for (int i = 0; i < table->column; i++) {

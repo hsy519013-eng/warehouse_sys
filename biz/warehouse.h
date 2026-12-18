@@ -34,4 +34,12 @@
  *   WH_DISABLED   停用（停用仓不参与调拨）
  */
 
+int wh_add(Warehouse *warehouse);
+int wh_remove(int code);
+int wh_update(int code);
+int wh_list(void);
+int wh_search(const char *keywords);
+int wh_find(int code);
+
+
 #endif /* WMS_WAREHOUSE_H */

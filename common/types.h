@@ -39,11 +39,6 @@
  *   Í¨Öª£¨H£©      Notice        notice_
  */
 
-typedef enum OrderType {
-    PURCHASE,
-    SELLING
-} OrderType;
-
 typedef struct Date {
     int year;
     int month;
@@ -65,6 +60,7 @@ typedef struct StockItem {
     int quantity;
     int purchase_price;
     int selling_price;
+    char warehouse_code[WMS_CODE_LEN];
     char location[WMS_NAME_LEN];
 } StockItem;
 
@@ -75,24 +71,23 @@ typedef struct Goods {
     int price;
 } Goods;
 
-typedef struct Order {
-    char code[WMS_CODE_LEN];
-    OrderType type;
-    Date date;
-    char partner[WMS_NAME_LEN];
-    Goods goods;
-} Order;
-
 typedef struct InboundNote {
-    Order order;
+    char code[WMS_CODE_LEN];
+    Date date;
+    char supplier[WMS_NAME_LEN];
+    Goods goods;
     char manager[WMS_NAME_LEN];
-    char source[WMS_NAME_LEN];
+    char warehouse_code[WMS_NAME_LEN];
 } InboundNote;
 
 typedef struct OutboundNote {
-    Order order;
-    char reciever[WMS_NAME_LEN];
+    char code[WMS_CODE_LEN];
+    Date date;
+    char customer[WMS_NAME_LEN];
+    Goods goods;
+    char manager[WMS_NAME_LEN];
     char destination[WMS_NAME_LEN];
+    char warehouse_code[WMS_NAME_LEN];
 } OutboundNote;
 
 typedef struct Table {

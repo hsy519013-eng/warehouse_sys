@@ -35,6 +35,10 @@ int str_copy(char *dest, const char *src, int start, int end)
     if (dest == NULL && src == NULL) {
         return ERR_NULL_PTR;
     }
+    if (str_len(src) == 0) {
+        *dest = '\0';
+        return ERR_OK;
+    }
     if (end >= 0 && end < start || end < 0 && str_len(src) + end < start) {
         return ERR_INVALID_ARG;
     }
@@ -103,7 +107,9 @@ int str_find(const char *haystack, const char *needle)
             const char *p_needle_temp = needle;
             int is_equal = 1;
             for (; ; p_haystack_temp++, p_needle_temp++) {
-                if (*p_haystack_temp == '\0' || *p_needle_temp == '\0' || *p_haystack_temp != *p_needle_temp) {
+                if (*p_needle_temp == '\0') {
+                    break;
+                } else if ((*p_haystack_temp == '\0' && *p_needle_temp != '\0') || *p_haystack_temp != *p_needle_temp) {
                     is_equal = 0;
                     break;
                 }
@@ -114,6 +120,25 @@ int str_find(const char *haystack, const char *needle)
         }
     }
     return -1;
+}
+
+int str_count(const char *haystack, const char *needle)
+{
+    if (haystack == NULL || needle == NULL) {
+        return ERR_NULL_PTR;
+    }
+    int count = 0;
+    int now_ind = 0;
+    while(1) {
+        int next_ind = str_find(haystack + now_ind, needle);
+        if (now_ind >= 0) {
+            count++;
+            now_ind += next_ind;
+        } else {
+            break;
+        }
+    }
+    return count;
 }
 
 int str_format(char *dest, int cap, const char *fstr, ...)
@@ -178,14 +203,33 @@ int str_reverse(char *dest, const char *src)
 
 int str_mask(char *text, int limit, const char *mask)
 {
+    int text_len;
+    int mask_len;
+    int prefix_len = 0;
     if (text == NULL || mask == NULL) {
         return ERR_NULL_PTR;
     }
-    if (str_len(text) < str_len(mask)) {
+    text_len = str_len(text);
+    mask_len = str_len(mask);
+    if (mask_len == 0) {
+        return ERR_INVALID_ARG;
+    }
+    if (text_len <= limit) {
+        return ERR_OK;
+    }
+    if (text_len < mask_len || limit < mask_len) {
         return ERR_BUF_SMALL;
     }
-    if (str_len(text) > limit) {
-        str_copy(text + (str_len(text) - str_len(mask) - 1), mask, 0, str_len(mask) - 1);
+    /* 按字符前进：GBK 首字节 0x81~0xFE 占 2 字节，其余占 1 字节 */
+    while (prefix_len < text_len) {
+        unsigned char ch = (unsigned char)text[prefix_len];
+        int width = (ch >= 0x81 && ch <= 0xFE) ? 2 : 1;
+
+        if (prefix_len + width > limit - mask_len) {
+            break; // 再放一个完整字就超了，停在上一个边界
+        }
+        prefix_len += width;
     }
+    str_copy(text + prefix_len, mask, 0, mask_len - 1);
     return ERR_OK;
 }

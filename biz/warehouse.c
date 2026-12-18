@@ -18,3 +18,33 @@
  *   失败分支要么返回 ERR_* 码要么写日志，不允许"失败了却返回成功"（表 10-6）；
  *   文件私有的辅助函数与变量一律 s_ 前缀（表 10-3 静态行）；
  *   读写一律经 csv_ 接口，本文件不直接 fopen 数据文件。 */
+
+int wh_add(Warehouse *warehouse)
+{
+
+}
+
+int wh_remove(int code)
+{
+
+}
+
+int wh_update(int code)
+{
+
+}
+
+int wh_list(void)
+{
+
+}
+
+int wh_search(const char *keywords)
+{
+
+}
+
+int wh_find(int code)
+{
+
+}

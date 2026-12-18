@@ -27,6 +27,8 @@
  *   table_format         按列宽把一行拼进缓冲（无输出，纯格式化）
  */
 
+int table_parse_head(Table *table, const char *raw);
+int table_parse_row(Table *table, const char *raw);
 int table_print_header(const Table *table);
 int table_print_row(const Table *table, int row);
 int table_print_splitline(const Table *table);

@@ -45,7 +45,8 @@ enum ErrorCode{
     ERR_IO,                 // 文件读写失败
     ERR_NO_MEM,             // 内存分配失败
     ERR_BUF_SMALL,          // 出参缓冲不足
-    ERR_CONFIG              // 配置项缺失或非法
+    ERR_CONFIG,             // 配置项缺失或非法
+    ERR_LINES_EXCEED        // 表行数量达到上限
 };
 
 #endif /* WMS_ERROR_CODE_H */

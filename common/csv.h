@@ -32,4 +32,8 @@
  *   csv_remove    按主键删一行
  */
 
+int csv_load(Table *table, const char *filename);
+int csv_save(Table *table, const char *filename);
+int csv_free(Table **table);
+
 #endif /* WMS_CSV_H */
