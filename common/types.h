@@ -110,6 +110,4 @@ typedef struct Table {
     char td[WMS_MAX_LINES][WMS_TABLE_CAP][WMS_TABLE_LEN]; // table data
 } Table;
 
-
-
 #endif /* WMS_TYPES_H */

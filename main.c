@@ -155,6 +155,7 @@ void vision_system(void)
                     continue;
                 }
             }
+            Warehouse warehouse;
             switch (code) {
             case 0:
                 current_page = MAINPAGE;
@@ -166,8 +167,6 @@ void vision_system(void)
                 break;
             case 2:
                 system("cls");
-                Warehouse warehouse;
-                char input[WMS_INPUT_CAP];
                 vision_input(input, WMS_INPUT_CAP, "请输入仓库编号:");
                 while (1) {
                     if (wh_search_code(input) != -1) {
@@ -196,13 +195,94 @@ void vision_system(void)
                 str_copy(warehouse.manager, input, 0, -1);
                 wh_add(&warehouse);
                 printf("录入完毕!\n");
+                printf("\n录入后信息为如下:\n");
+                wh_find(wh_search_code(warehouse.code));
+                printf("\n");
                 system("pause");
                 break;
             case 3:
+                system("cls");
+                vision_input(input, WMS_INPUT_CAP, "请输入仓库编号:");
+                while (1) {
+                    if (wh_search_code(input) == -1) {
+                        vision_input(input, WMS_INPUT_CAP, "无此编号, 请输入正确的仓库编号:");
+                        continue;
+                    } else {
+                        printf("\n以下为 %s 编号的仓库\n", input);
+                        wh_find(wh_search_code(input));
+                        printf("\n");
+                        str_copy(warehouse.code, input, 0, -1);
+                        break;
+                    }
+                }
+                vision_input(input, WMS_INPUT_CAP, "请输入仓库名称:");
+                str_copy(warehouse.name, input, 0, -1);
+                vision_input(input, WMS_INPUT_CAP, "请输入仓库位置:");
+                str_copy(warehouse.location, input, 0, -1);
+                vision_input(input, WMS_INPUT_CAP, "请输入仓库面积:");
+                while (1) {
+                    if (!num_is_int(input)) {
+                        vision_input(input, WMS_INPUT_CAP, "面积应该输入整数, 单位为平方米, 请重新输入仓库编号:");
+                        continue;
+                    } else {
+                        num_parse_int(input, &warehouse.area);
+                        break;
+                    }
+                }
+                vision_input(input, WMS_INPUT_CAP, "请输入仓库管理员:");
+                str_copy(warehouse.manager, input, 0, -1);
+                wh_update(wh_search_code(warehouse.code), &warehouse);
+                printf("更改完毕!\n");
+                printf("\n更改后信息为如下:\n");
+                wh_find(wh_search_code(warehouse.code));
+                printf("\n");
+                system("pause");
                 break;
             case 4:
+                system("cls");
+                vision_input(input, WMS_INPUT_CAP, "请输入要删除的仓库编号:");
+                while (1) {
+                    if (wh_search_code(input) < 0) {
+                        vision_input(input, WMS_INPUT_CAP, "无此编号, 请输入正确的仓库编号:");
+                        continue;
+                    } else {
+                        printf("\n");
+                        int remove_row = wh_search_code(input);
+                        wh_find(remove_row);
+                        vision_input(input, WMS_INPUT_CAP, "请确认删除信息(y / n):");
+                        if (str_cmp(input, "y") == 0) {
+                            wh_remove(remove_row);
+                            break;
+                        } else {
+                            continue;
+                        }
+                    }
+                }
+                printf("\n删除完毕!\n");
+                system("pause");
                 break;
             case 5:
+                system("cls");
+                vision_input(input, WMS_INPUT_CAP, "请输入要设定的仓库编号:");
+                while (1) {
+                    if (wh_search_code(input) < 0) {
+                        vision_input(input, WMS_INPUT_CAP, "无此编号, 请输入正确的仓库编号:");
+                        continue;
+                    } else {
+                        if (warehouse_code != NULL) {
+                            free(warehouse_code);
+                            warehouse_code = NULL;
+                        }
+                        char *new_warehouse_code = (char*)malloc(sizeof(char) * WMS_CODE_LEN);
+                        str_copy(new_warehouse_code, input, 0, -1);
+                        warehouse_code = new_warehouse_code;
+                        break;
+                    }
+                }
+                printf("\n设定完毕!\n");
+                system("pause");
+                break;
+            case 6:
                 break;
             default:
                 break;
