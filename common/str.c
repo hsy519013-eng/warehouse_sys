@@ -95,6 +95,24 @@ int str_trim(char *raw)
     return ERR_OK;
 }
 
+int str_cmp(const char *left, const char *right)
+{
+    for (; *left != '\0' && *right != '\0'; left++, right++) {
+        if (*left - *right != 0) {
+            return *left > *right ? 1 : -1;
+        } else {
+            continue;
+        }
+    }
+    if (*left == '\0' && *right == '\0') {
+        return 0;
+    } else if (*left == '\0') {
+        return -1;
+    } else {
+        return 1;
+    }
+}
+
 int str_find(const char *haystack, const char *needle)
 {
     if (haystack == NULL || needle == NULL) {
@@ -148,7 +166,7 @@ int str_format(char *dest, int cap, const char *fstr, ...)
     }
     va_list args;
     va_start(args, fstr);
-    int rc = snprintf(dest, cap, fstr, args);
+    int rc = vsnprintf(dest, cap, fstr, args);
     va_end(args);
     if (rc < 0) {
         return ERR_INVALID_ARG;
@@ -159,16 +177,17 @@ int str_format(char *dest, int cap, const char *fstr, ...)
     }
 }
 
-int str_load(char *input, int size)
+int str_load(char *input, int size, const char *prompt)
 {
     if (input == NULL) {
         return ERR_NULL_PTR;
     }
-    if (size < WMS_NUM_LOW_LIMIT || size > WMS_NUM_LOW_LIMIT) {
+    if (size < WMS_NUM_LOW_LIMIT(int) || size > WMS_NUM_HIGH_LIMIT(int)) {
         return ERR_OVERFLOW;
     } else if (size <= 0) {
         return ERR_BUF_SMALL;
     }
+    printf("%s", prompt);
     if (fgets(input, size, stdin) == NULL) {
         return ERR_IO;
     }

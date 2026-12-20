@@ -34,12 +34,21 @@
  *   WH_DISABLED   停用（停用仓不参与调拨）
  */
 
+enum WarehouseCol {
+    WH_CODE,
+    WH_NAME,
+    WH_LOCATION,
+    WH_AREA,
+    WH_MANAGER
+};
+
+int wh_format(char *dest, Warehouse *warehouse);
 int wh_add(Warehouse *warehouse);
-int wh_remove(int code);
-int wh_update(int code);
+int wh_remove(int row);
+int wh_update(int row, Warehouse *warehouse);
 int wh_list(void);
 int wh_search(const char *keywords);
-int wh_find(int code);
-
+int wh_find(int row);
+int wh_search_code(const char *code);
 
 #endif /* WMS_WAREHOUSE_H */

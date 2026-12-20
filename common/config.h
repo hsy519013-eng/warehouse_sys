@@ -44,8 +44,13 @@
  *   PERM_NOTICE_SUBMIT     通知公告发布
  */
 
-#define WMS_NUM_HIGH_LIMIT 0x3f3f3f3f
-#define WMS_NUM_LOW_LIMIT 0xc0c0c0c0
+#define WMS_WHFILE_PATH "csv/warehouse.csv"
+#define WMS_SIFILE_PATH "csv/stockitem.csv"
+#define WMS_IBFILE_PATH "csv/inbound.csv"
+#define WMS_OBFILE_PATH "csv/outbound.csv"
+
+#define WMS_NUM_HIGH_LIMIT(type) (type)0x3f3f3f3f
+#define WMS_NUM_LOW_LIMIT(type) (type)0xc0c0c0c0
 #define WMS_MSG_CAP 128
 #define WMS_INPUT_CAP 512
 #define WMS_CODE_LEN 64

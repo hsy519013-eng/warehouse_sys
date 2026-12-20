@@ -26,7 +26,9 @@ int csv_load(Table *table, const char *filename)
     }
     // 读标题行
     char head_line[WMS_INPUT_CAP];
-    fgets(head_line, WMS_INPUT_CAP, csvfile);
+    if (!fgets(head_line, WMS_INPUT_CAP, csvfile)) {
+        return ERR_IO; // 如果第一行都读取失败，或者没有第一行则返回报错
+    }
     int rc = table_parse_head(table, head_line);
     if (rc != ERR_OK) {
         fclose(csvfile);
@@ -34,8 +36,8 @@ int csv_load(Table *table, const char *filename)
     }
     // 读各行
     char row_line[WMS_INPUT_CAP];
-    while (1) {
-        fgets(row_line, WMS_INPUT_CAP, csvfile);
+    while (fgets(row_line, WMS_INPUT_CAP, csvfile)) {
+        // 读到eof不进入
         table_parse_row(table, row_line);
         if (feof(csvfile)) {
             break;
@@ -64,6 +66,37 @@ int csv_save(Table *table, const char *filename)
     fwrite("\n", sizeof(char), 1, csvfile);
     // 写各行
     for (int i = 0; i < table->data_row; i++) {
+        for (int j = 0; j < table->column; j++) {
+            if (j != 0) {
+                fwrite(",", sizeof(char), 1, csvfile);
+            }
+            fwrite(table->td[i][j], sizeof(char), str_len(table->td[i][j]), csvfile);
+        }
+        fwrite("\n", sizeof(char), 1, csvfile);
+    }
+    fclose(csvfile);
+    return ERR_OK;
+}
+
+int csv_save_remove(Table *table, const char *filename, int remove_row)
+{
+    FILE *csvfile = fopen(filename, "w");
+    if (csvfile == NULL) {
+        return ERR_IO;
+    }
+    // 写标题行
+    for (int i = 0; i < table->column; i++) {
+        if (i != 0) {
+            fwrite(",", sizeof(char), 1, csvfile);
+        }
+        fwrite(table->th[i], sizeof(char), str_len(table->th[i]), csvfile);
+    }
+    fwrite("\n", sizeof(char), 1, csvfile);
+    // 写各行
+    for (int i = 0; i < table->data_row; i++) {
+        if (i == remove_row) {
+            continue;
+        }
         for (int j = 0; j < table->column; j++) {
             if (j != 0) {
                 fwrite(",", sizeof(char), 1, csvfile);

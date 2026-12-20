@@ -39,6 +39,19 @@
  *   Í¨Öª£¨H£©      Notice        notice_
  */
 
+enum Page {
+    MAINPAGE = 000,
+    WAREHOUSEPAGE = 110,
+    ORDERPAGE = 120,
+    INBOUNDPAGE = 130,
+    OUTBOUNDPAGE = 140,
+    STOCKPAGE = 150,
+    REPORTPAGE = 160,
+    USERPAGE = 170,
+    BACKUPPAGE = 180,
+    NOTICEPAGE = 190
+};
+
 typedef struct Date {
     int year;
     int month;
@@ -48,7 +61,7 @@ typedef struct Date {
 typedef struct Warehouse {
     char code[WMS_CODE_LEN];
     char name[WMS_NAME_LEN];
-    int location;
+    char location[WMS_NAME_LEN];
     int area;
     char manager[WMS_NAME_LEN];
 } Warehouse;

@@ -65,6 +65,27 @@ int table_parse_row(Table *table, const char *raw)
     return ERR_OK;
 }
 
+int table_parse_update_row(Table *table, const char *raw, int row)
+{
+    if (table == NULL || raw == NULL) {
+        return ERR_NULL_PTR;
+    }
+    int find_start = 0;
+    for (int i = 0; i < table->column; i++) {
+        int comma_ind = str_find(raw + find_start, ",");
+        if (comma_ind < 0) {
+            comma_ind = str_find(raw + find_start, "\n");
+            if (comma_ind < 0) {
+                str_copy(table->td[row][i], "", 0, -1);
+                continue;
+            }
+        }
+        str_copy(table->td[row][i], raw, find_start, find_start + comma_ind - 1);
+        find_start += comma_ind + 1;
+    }
+    return ERR_OK;
+}
+
 int table_print_header(const Table *table)
 {
     for (int i = 0; i < table->column; i++) {
@@ -104,6 +125,27 @@ int table_print_all(const Table *table)
     table_print_splitline(table);
     for (int i = 0; i < table->data_row; i++) {
         table_print_row(table, i);
+    }
+    table_print_splitline(table);
+    return ERR_OK;
+}
+
+int table_print_all_by_keywords(const Table *table, const char *keywords)
+{
+    table_print_splitline(table);
+    table_print_header(table);
+    table_print_splitline(table);
+    for (int i = 0; i < table->data_row; i++) {
+        int is_sub = 0;
+        for (int j = 0; j < table->column; j++) {
+            if (str_find(table->td[i][j], keywords) >= 0) {
+                is_sub = 1;
+                break;
+            }
+        }
+        if (is_sub) {
+            table_print_row(table, i);
+        }
     }
     table_print_splitline(table);
     return ERR_OK;

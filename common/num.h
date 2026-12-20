@@ -34,6 +34,7 @@ int num_cmp_double(double left, double right, double eps);
 int num_len(int num);
 int num_parse_int(const char *text, int *p_value);
 int num_parse_double(const char *text, double *p_value);
-int num_format(int value, char *text, int limit, const char *mask);
+int num_is_int(const char *text);
+int num_is_double(const char *text);
 
 #endif /* WMS_NUM_H */

@@ -13,7 +13,6 @@
 #define WMS_CSV_H
 
 #include <stddef.h>
-
 #include "types.h"
 
 /*
@@ -34,6 +33,7 @@
 
 int csv_load(Table *table, const char *filename);
 int csv_save(Table *table, const char *filename);
+int csv_save_remove(Table *table, const char *filename, int remove_row);
 int csv_free(Table **table);
 
 #endif /* WMS_CSV_H */

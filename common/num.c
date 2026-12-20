@@ -71,6 +71,9 @@ int num_parse_int(const char *text, int *p_value)
     int len = str_len(num_text);
     int is_neg = 0;
     *p_value = 0;
+    if (len == 0) {
+        return ERR_INVALID_ARG;
+    }
     for (int i = 0; i < len; i++) {
         if (i == 0 && num_text[i] == '-') {
             is_neg = 1;
@@ -85,7 +88,7 @@ int num_parse_int(const char *text, int *p_value)
     if (is_neg) {
         *p_value = -*p_value;
     }
-    if (*p_value > WMS_NUM_HIGH_LIMIT && *p_value > WMS_NUM_LOW_LIMIT) {
+    if (*p_value > WMS_NUM_HIGH_LIMIT(int) && *p_value > WMS_NUM_LOW_LIMIT(int)) {
         return ERR_OVERFLOW;
     }
     return ERR_OK;
@@ -104,6 +107,9 @@ int num_parse_double(const char *text, double *p_value)
     int in_deci = 0;
     double deci_part = 0;
     *p_value = 0;
+    if (len == 0) {
+        return ERR_INVALID_ARG;
+    }
     for (int i = 0; i < len; i++) {
         if (i == 0 && num_text[i] == '-') {
             is_neg = 1;
@@ -126,39 +132,28 @@ int num_parse_double(const char *text, double *p_value)
     if (is_neg) {
         *p_value = -*p_value;
     }
-    if (*p_value > WMS_NUM_HIGH_LIMIT && *p_value > WMS_NUM_LOW_LIMIT) {
+    if (*p_value > WMS_NUM_HIGH_LIMIT(double) && *p_value > WMS_NUM_LOW_LIMIT(double)) {
         return ERR_OVERFLOW;
     }
     return ERR_OK;
 }
 
-int num_format(int value, char *text, int limit, const char *mask)
+int num_is_int(const char *text)
 {
-    if (text == NULL) {
-        return ERR_NULL_PTR;
-    }
-    if (limit < 0) {
-        return ERR_INVALID_ARG;
-    } else if (limit == 0) {
-        *text = '\0';
-        return ERR_OK;
-    }
-    char *buf = (char*)malloc(sizeof(char) * (num_len(value) + 1));
-    for (int i = num_len(value) - 1; i >= 0; i--) {
-        buf[i] = value % 10 - '0';
-        value /= 10;
-    }
-    buf[num_len(value)] = '\0';
-    str_copy(text, buf, 0, num_min_int(num_len(value) - 1, limit - 1));
-    if (mask == NULL) {
-        return ERR_OK;
+    int temp;
+    if (num_parse_int(text, &temp) == ERR_OK) {
+        return 1;
     } else {
-        int mask_len = str_len(mask);
-        if (limit < mask_len) {
-            return ERR_BUF_SMALL;
-        }
-        str_copy(text + (str_len(text) - mask_len), mask, 0, str_len(mask) - 1);
-        return ERR_OK;
+        return 0;
     }
-    // return ERR_OK;
+}
+
+int num_is_double(const char *text)
+{
+    double temp;
+    if (num_parse_double(text, &temp) == ERR_OK) {
+        return 1;
+    } else {
+        return 0;
+    }
 }

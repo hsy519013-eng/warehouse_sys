@@ -9,7 +9,7 @@
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/warehouseSYS.exe",
-            "args": [],
+            "args": ["--test"],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",
             "environment": [],

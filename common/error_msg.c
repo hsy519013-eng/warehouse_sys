@@ -26,7 +26,7 @@
  */
 int err_format(int err_code, char *msg, int cap)
 {
-    if (err_code > WMS_NUM_HIGH_LIMIT || err_code < WMS_NUM_LOW_LIMIT || cap > WMS_NUM_HIGH_LIMIT) {
+    if (err_code > WMS_NUM_HIGH_LIMIT(int) || err_code < WMS_NUM_LOW_LIMIT(int) || cap > WMS_NUM_HIGH_LIMIT(int)) {
         return ERR_OVERFLOW;
     }
     if (msg == NULL) {
@@ -35,53 +35,52 @@ int err_format(int err_code, char *msg, int cap)
     if (cap <= 0) {
         return ERR_INVALID_ARG;
     }
-    char *msg_temp = NULL;
-    msg[0] = '\0';
+    int rc = ERR_OK;
     switch (err_code)
     {
     case ERR_OK:
-        msg_temp = "成功";
+        rc = str_copy(msg, "成功", 0, -1);
         break;
     case ERR_NULL_PTR:
-        msg_temp = "空指针入参";
+        rc = str_copy(msg, "空指针入参", 0, -1);
         break;
     case ERR_INVALID_ARG:
-        msg_temp = "参数越界或格式非法";
+        rc = str_copy(msg, "参数越界或格式非法", 0, -1);
         break;
     case ERR_OVERFLOW:
-        msg_temp = "数字可能溢出";
+        rc = str_copy(msg, "数字可能溢出", 0, -1);
         break;
     case ERR_NOT_FOUND:
-        msg_temp = "记录不存在";
+        rc = str_copy(msg, "记录不存在", 0, -1);
         break;
     case ERR_BAD_STATE:
-        msg_temp = "当前状态不允许该操作";
+        rc = str_copy(msg, "当前状态不允许该操作", 0, -1);
         break;
     case ERR_DUP_KEY:
-        msg_temp = "主键重复";
+        rc = str_copy(msg, "主键重复", 0, -1);
         break;
     case ERR_NO_PERM:
-        msg_temp = "权限不足";
+        rc = str_copy(msg, "权限不足", 0, -1);
         break;
     case ERR_STOCK_SHORT:
-        msg_temp = "库存不足";
+        rc = str_copy(msg, "库存不足", 0, -1);
         break;
     case ERR_IO:
-        msg_temp = "文件读写失败";
+        rc = str_copy(msg, "文件读写失败", 0, -1);
         break;
     case ERR_NO_MEM:
-        msg_temp = "内存分配失败";
+        rc = str_copy(msg, "内存分配失败", 0, -1);
         break;
     case ERR_BUF_SMALL:
-        msg_temp = "出参缓冲不足";
+        rc = str_copy(msg, "出参缓冲不足", 0, -1);
         break;
     case ERR_CONFIG:
-        msg_temp = "配置项缺失或非法";
+        rc = str_copy(msg, "配置项缺失或非法", 0, -1);
         break;
     default:
         return ERR_INVALID_ARG;
     }
-    return str_format(msg, cap, "%s", msg_temp);
+    return rc;
 }
 
 /**
@@ -95,10 +94,10 @@ int err_print(int err_code)
     char msg[WMS_MSG_CAP] = "";
     int rc = err_format(err_code, msg, WMS_MSG_CAP);
     if (ERR_OK != rc) {
-        printf("[警告]\a未知错误");
+        printf("[警告]\a未知错误\n");
         return rc;
     }
-    printf("[警告]\a%s", msg);
+    printf("[警告]\a%s\n", msg);
     return ERR_OK;
 }
 
@@ -114,13 +113,13 @@ int err_print_action(int err_code, const char *action)
     char msg[WMS_MSG_CAP] = "";
     int rc = err_format(err_code, msg, WMS_MSG_CAP);
     if (ERR_OK != rc) {
-        printf("[警告]\a未知错误");
+        printf("[警告]\a未知错误\n");
         return rc;
     }
     if (action == NULL) {
-        printf("[警告]\a%s", msg);
+        printf("[警告]\a%s\n", msg);
     } else {
-        printf("[警告]\a%s : %s", msg, action);
+        printf("[警告]\a%s : %s\n", msg, action);
     }
     return ERR_OK;
 }
