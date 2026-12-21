@@ -35,8 +35,9 @@
 
 static enum Page current_page = MAINPAGE;
 static char *warehouse_code = NULL;
-static void vision_input(char *input, int size, const char *prompt);
-static void vision_system(void);
+static void s_console_parse(int argc, char *argv[]);
+static void s_vision_input(char *input, int size, const char *prompt);
+static void s_vision_system(void);
 
 /**
  * @brief  程序入口：初始化日志，按命令行参数分发测试、版本、帮助与可视化界面。
@@ -50,11 +51,24 @@ int main(int argc, char *argv[])
 {
     log_init("./warehouse_sys.log");
     log_save(__func__, __LINE__, ERR_OK, "程序启动");
+    s_console_parse(argc, argv);
+    log_close();
+}
 
+/**
+ * @brief  解析命令行参数，并按参数分发到版本、帮助、可视化界面与仓库管理命令。
+ * @param[in]  argc  命令行参数个数
+ * @param[in]  argv  命令行参数数组，argv[0] 为程序名，argv[1] 起为实际参数
+ * @return  无；命令执行结果直接打印到控制台，参数缺失或非法时打印对应提示后返回
+ * @note    只做参数解析与分发，具体业务委托给 wh_* 等 biz 接口；
+ *          支持 --test、--version、--help、--visionable 以及 -wh 的 --list/--add/--remove/--change。
+ */
+void s_console_parse(int argc, char *argv[])
+{
     if (argc == 1) {
         printf("缺少参数, 输入--help查看帮助文档\n");
     } else if (argc == 2 && str_cmp(argv[1], "--test") == 0) {
-        // vision_system();
+        // s_vision_system();
         // system("pause");
     } else if (argc == 2 && str_cmp(argv[1], "--version") == 0) {
         printf("版本号: 1.0.0\n");
@@ -64,7 +78,7 @@ int main(int argc, char *argv[])
         printf("--visionable            显示可视化界面\n");
         printf("-wh                     仓库信息管理\n");
     } else if (argc == 2 && str_cmp(argv[1], "--visionable") == 0) {
-        vision_system();
+        s_vision_system();
     } else if (str_cmp(argv[1], "-wh") == 0) {
         if (argc == 2) {
             printf("缺少参数, 输入--help查看帮助文档\n");
@@ -231,7 +245,6 @@ int main(int argc, char *argv[])
     } else {
         printf("参数错误\n");
     }
-    log_close();
 }
 
 /**
@@ -242,7 +255,7 @@ int main(int argc, char *argv[])
  * @return  无；读取失败只打印错误并记录日志，不向调用方返回错误码
  * @note    封装 str_load，供菜单交互处反复调用。
  */
-void vision_input(char *input, int size, const char *prompt)
+void s_vision_input(char *input, int size, const char *prompt)
 {
     int rc = str_load(input, size, prompt);
     if (rc != ERR_OK) {
@@ -256,7 +269,7 @@ void vision_input(char *input, int size, const char *prompt)
 // main函数中
 // 如果执行break一定能跳出这一个功能并进入功能选择阶段
 #define VISION_INPUT(input,break_flag,prompt) \
-vision_input(input, WMS_INPUT_CAP, prompt);\
+s_vision_input(input, WMS_INPUT_CAP, prompt);\
 if (str_cmp(break_flag, input) == 0) {\
     break;\
 }
@@ -267,21 +280,21 @@ if (str_cmp(break_flag, input) == 0) {\
  * @note    循环按 current_page 区分主菜单与 9 个业务页面，
  *          各页面目前只打印菜单与校验序号，业务动作待接入 biz 模块。
  */
-void vision_system(void)
+void s_vision_system(void)
 {
     while(1) {
         system("cls");
         if (current_page == MAINPAGE) {
             menu_print_main(warehouse_code);
             char input[WMS_INPUT_CAP];
-            vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
                 if (rc == ERR_OK && code >= 0 && code <= 9) {
                     break;
                 } else {
-                    vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -322,14 +335,14 @@ void vision_system(void)
         } else if (current_page == WAREHOUSEPAGE) {
             menu_print_warehouse(warehouse_code);
             char input[WMS_INPUT_CAP];
-            vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
                 if (rc == ERR_OK && code >= 0 && code <= 9) {
                     break;
                 } else {
-                    vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -345,7 +358,7 @@ void vision_system(void)
                 break;
             case 2:
                 system("cls");
-                vision_input(input, WMS_INPUT_CAP, "输入要筛选的关键字:");
+                s_vision_input(input, WMS_INPUT_CAP, "输入要筛选的关键字:");
                 wh_search(input);
                 system("pause");
                 break;
@@ -355,7 +368,7 @@ void vision_system(void)
                 VISION_INPUT(input,WMS_BACK,"请输入仓库编号:");
                 while (1) {
                     if (wh_search_code(input) != -1) {
-                        vision_input(input, WMS_INPUT_CAP, "编号重复, 请重新输入仓库编号:");
+                        s_vision_input(input, WMS_INPUT_CAP, "编号重复, 请重新输入仓库编号:");
                         continue;
                     } else {
                         str_copy(warehouse.code, input, 0, -1);
@@ -369,7 +382,7 @@ void vision_system(void)
                 VISION_INPUT(input,WMS_BACK,"请输入仓库面积:");
                 while (1) {
                     if (!num_is_int(input)) {
-                        vision_input(input, WMS_INPUT_CAP, "面积应该输入整数, 单位为平方米, 请重新输入仓库编号:");
+                        s_vision_input(input, WMS_INPUT_CAP, "面积应该输入整数, 单位为平方米, 请重新输入仓库编号:");
                         continue;
                     } else {
                         num_parse_int(input, &warehouse.area);
@@ -394,7 +407,7 @@ void vision_system(void)
                         printf("无此编号, 含此关键字有:\n\n");
                         wh_search(input);
                         printf("\n");
-                        vision_input(input, WMS_INPUT_CAP, "请输入正确的仓库编号:");
+                        s_vision_input(input, WMS_INPUT_CAP, "请输入正确的仓库编号:");
                         continue;
                     } else {
                         printf("\n以下为 %s 编号的仓库\n", input);
@@ -411,7 +424,7 @@ void vision_system(void)
                 VISION_INPUT(input,WMS_BACK,"请输入仓库面积:");
                 while (1) {
                     if (!num_is_int(input)) {
-                        vision_input(input, WMS_INPUT_CAP, "面积应该输入整数, 单位为平方米, 请重新输入仓库编号:");
+                        s_vision_input(input, WMS_INPUT_CAP, "面积应该输入整数, 单位为平方米, 请重新输入仓库编号:");
                         continue;
                     } else {
                         num_parse_int(input, &warehouse.area);
@@ -429,19 +442,19 @@ void vision_system(void)
                 break;
             case 5:
                 system("cls");
-                vision_input(input, WMS_INPUT_CAP, "请输入要删除的仓库编号:");
+                s_vision_input(input, WMS_INPUT_CAP, "请输入要删除的仓库编号:");
                 while (1) {
                     if (wh_search_code(input) < 0) {
                         printf("无此编号, 含此关键字有:\n\n");
                         wh_search(input);
                         printf("\n");
-                        vision_input(input, WMS_INPUT_CAP, "请输入正确的仓库编号:");
+                        s_vision_input(input, WMS_INPUT_CAP, "请输入正确的仓库编号:");
                         continue;
                     } else {
                         printf("\n");
                         int remove_row = wh_search_code(input);
                         wh_find(remove_row);
-                        vision_input(input, WMS_INPUT_CAP, "请确认删除信息(y / n):");
+                        s_vision_input(input, WMS_INPUT_CAP, "请确认删除信息(y / n):");
                         if (str_cmp(input, "y") == 0) {
                             wh_remove(remove_row);
                             printf("\n删除完毕!\n");
@@ -456,13 +469,13 @@ void vision_system(void)
                 break;
             case 6:
                 system("cls");
-                vision_input(input, WMS_INPUT_CAP, "请输入要设定的仓库编号:");
+                s_vision_input(input, WMS_INPUT_CAP, "请输入要设定的仓库编号:");
                 while (1) {
                     if (wh_search_code(input) < 0) {
                         printf("无此编号, 含此关键字有:\n\n");
                         wh_search(input);
                         printf("\n");
-                        vision_input(input, WMS_INPUT_CAP, "请输入正确的仓库编号:");
+                        s_vision_input(input, WMS_INPUT_CAP, "请输入正确的仓库编号:");
                         continue;
                     } else {
                         if (warehouse_code != NULL) {
@@ -489,14 +502,14 @@ void vision_system(void)
                 continue;
             }
             char input[WMS_INPUT_CAP];
-            vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
                 if (rc == ERR_OK && code >= 0 && code <= 9) {
                     break;
                 } else {
-                    vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -528,14 +541,14 @@ void vision_system(void)
         } else if (current_page == ORDERPAGE) {
             menu_print_order(warehouse_code);
             char input[WMS_INPUT_CAP];
-            vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
                 if (rc == ERR_OK && code >= 0 && code <= 9) {
                     break;
                 } else {
-                    vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -559,14 +572,14 @@ void vision_system(void)
         } else if (current_page == INBOUNDPAGE) {
             menu_print_inbound(warehouse_code);
             char input[WMS_INPUT_CAP];
-            vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
                 if (rc == ERR_OK && code >= 0 && code <= 9) {
                     break;
                 } else {
-                    vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -590,14 +603,14 @@ void vision_system(void)
         } else if (current_page == OUTBOUNDPAGE) {
             menu_print_outbound(warehouse_code);
             char input[WMS_INPUT_CAP];
-            vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
                 if (rc == ERR_OK && code >= 0 && code <= 9) {
                     break;
                 } else {
-                    vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -626,14 +639,14 @@ void vision_system(void)
                 continue;
             }
             char input[WMS_INPUT_CAP];
-            vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
                 if (rc == ERR_OK && code >= 0 && code <= 9) {
                     break;
                 } else {
-                    vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -655,14 +668,14 @@ void vision_system(void)
         } else if (current_page == USERPAGE) {
             menu_print_user(warehouse_code);
             char input[WMS_INPUT_CAP];
-            vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
                 if (rc == ERR_OK && code >= 0 && code <= 9) {
                     break;
                 } else {
-                    vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -684,14 +697,14 @@ void vision_system(void)
         } else if (current_page == BACKUPPAGE) {
             menu_print_backup(warehouse_code);
             char input[WMS_INPUT_CAP];
-            vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
                 if (rc == ERR_OK && code >= 0 && code <= 9) {
                     break;
                 } else {
-                    vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -713,14 +726,14 @@ void vision_system(void)
         } else if (current_page == NOTICEPAGE) {
             menu_print_notice(warehouse_code);
             char input[WMS_INPUT_CAP];
-            vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
                 if (rc == ERR_OK && code >= 0 && code <= 9) {
                     break;
                 } else {
-                    vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
