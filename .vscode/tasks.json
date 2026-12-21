@@ -7,7 +7,6 @@
             "command": "gcc.exe",
             "args": [
                 "-g",
-                "-fexec-charset=UTF-8",
                 "*.c",
                 "common\\*.c",
                 "biz\\*.c",

@@ -16,33 +16,6 @@
 
 #include <stddef.h>
 
-/*
- * 包含说明：本文件当前无原型，故不包含任何头文件（谁用谁包含）。
- * 原型落地时按实际用到的类型补：size_t 补 <stddef.h>，MenuItem 补 types.h，
- * 顺序按规范（五）第 2 条：自身头文件、C 标准库、项目公共层。
- */
-
-/*
- * 命名约定（表 10-3 函数行）
- *   前缀 menu_ + 白名单动词 + 名词
- *   白名单里只有两个动词能对上本模块的两件事：
- *     print  把选项列表打到控制台
- *     parse  把一行输入解析成选项号
- *   禁止：menu_show / menu_display（应为 print）；menu_select / menu_choose /
- *         menu_get（select / choose / get 均不在白名单）；menu_next / menu_prev
- *
- * 待登记函数
- *   menu_print    打印标题与选项列表，0 号固定为"返回"，由本函数自动补，
- *                 调用方的菜单表里不必再写这一项
- *   menu_parse    把一行输入解析成选项号并校验范围，非数字或越界返回
- *                 ERR_INVALID_ARG，0 表示返回（纯计算，不读 stdin、不打印）
- *
- * 待登记类型（本文件不定义）
- *   MenuItem      菜单项：显示文本 + 所需权限位。按 types.h 的准入标准
- *                 （两个及以上模块共用）登记到 common/types.h，本文件只引用；
- *                 公共层每加一个界面类型就往 .h 里塞一个，才会退化成大杂烩
- */
-
 int menu_print_main(const char *warehouse_id);
 int menu_print_warehouse(const char *warehouse_id);
 int menu_print_stock(const char *warehouse_id);

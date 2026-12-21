@@ -11,20 +11,11 @@
 #include <stddef.h>
 #include "error_code.h"
 
-/*
- * 实现须知（编码时按此四条落地）
- *   1. menu_print 只输出：标题一行、每个选项一行"序号 文本"、0 号一行返回；
- *      列对齐交给 table.h，本文件不手写空格（规范（七））。
- *   2. menu_parse 只计算：不读 stdin、不 printf。读输入由调用方 str_load 取
- *      一行后传入，字符串转数值走 num_parse_int（规范（七）禁止 atoi）。
- *   3. 出参 p_choice 进函数先置 0（表 10-6 出参先置默认），解析失败时保持 0，
- *      调用方不会把失败当成"选了第 1 项"。
- *   4. 依赖顺序：num_parse_int 与 str_load 未落地前 menu_parse 无法实现，
- *      故本模块排在这两个之后编码。
+/**
+ * @brief  打印主菜单（1~9 各业务模块、0 退出系统）。
+ * @param[in]  warehouse_id  当前仓库编号，为 NULL 时显示"无"
+ * @return  总是返回 ERR_OK
  */
-
-/* TODO(黄硕, 2026-12-06): 按 menu.h 的登记清单实现 menu_print、menu_parse。 */
-
 int menu_print_main(const char *warehouse_id)
 {
     printf("\
@@ -46,6 +37,11 @@ int menu_print_main(const char *warehouse_id)
     return ERR_OK;
 }
 
+/**
+ * @brief  打印仓库信息管理二级菜单（1~6、0 返回）。
+ * @param[in]  warehouse_id  当前仓库编号，为 NULL 时显示"无"
+ * @return  总是返回 ERR_OK
+ */
 int menu_print_warehouse(const char *warehouse_id)
 {
     printf("\
@@ -53,17 +49,22 @@ int menu_print_warehouse(const char *warehouse_id)
 ****    仓库管理系统/仓库信息管理(当前仓库:%s)\n\
 ============================================================\n\
    1)  查看全部仓库\n\
-   2)  录入新仓库\n\
-   3)  修改仓库信息\n\
-   4)  删除仓库\n\
-   5)  设定当前仓库\n\
-   6)  排序\n\
+   2)  查看含关键字的仓库\n\
+   3)  录入新仓库\n\
+   4)  修改仓库信息\n\
+   5)  删除仓库\n\
+   6)  设定当前仓库\n\
 ------------------------------------------------------------\n\
    0)  返回\n\
 ", warehouse_id == NULL ? "无" : warehouse_id);
     return ERR_OK;
 }
 
+/**
+ * @brief  打印库存管理二级菜单（1~9、0 返回）。
+ * @param[in]  warehouse_id  当前仓库编号，不可为 NULL
+ * @return  ERR_OK 已打印；ERR_BAD_STATE warehouse_id 为 NULL，未打印
+ */
 int menu_print_stock(const char *warehouse_id)
 {
     if (warehouse_id == NULL) {
@@ -88,6 +89,11 @@ int menu_print_stock(const char *warehouse_id)
     return ERR_OK;
 }
 
+/**
+ * @brief  打印订单管理二级菜单（1~5、0 返回）。
+ * @param[in]  warehouse_id  当前仓库编号，为 NULL 时显示"全部"
+ * @return  总是返回 ERR_OK
+ */
 int menu_print_order(const char *warehouse_id)
 {
     printf("\
@@ -105,6 +111,11 @@ int menu_print_order(const char *warehouse_id)
     return ERR_OK;
 }
 
+/**
+ * @brief  打印入库管理二级菜单（1~5、0 返回）。
+ * @param[in]  warehouse_id  当前仓库编号，为 NULL 时显示"全部"
+ * @return  总是返回 ERR_OK
+ */
 int menu_print_inbound(const char *warehouse_id)
 {
     printf("\
@@ -122,6 +133,11 @@ int menu_print_inbound(const char *warehouse_id)
     return ERR_OK;
 }
 
+/**
+ * @brief  打印出库管理二级菜单（1~5、0 返回）。
+ * @param[in]  warehouse_id  当前仓库编号，为 NULL 时显示"全部"
+ * @return  总是返回 ERR_OK
+ */
 int menu_print_outbound(const char *warehouse_id)
 {
     printf("\
@@ -139,6 +155,11 @@ int menu_print_outbound(const char *warehouse_id)
     return ERR_OK;
 }
 
+/**
+ * @brief  打印报表统计二级菜单（1~4、0 返回）。
+ * @param[in]  warehouse_id  当前仓库编号，不可为 NULL
+ * @return  ERR_OK 已打印；ERR_BAD_STATE warehouse_id 为 NULL，未打印
+ */
 int menu_print_report(const char *warehouse_id)
 {
     if (warehouse_id == NULL) {
@@ -158,6 +179,11 @@ int menu_print_report(const char *warehouse_id)
     return ERR_OK;
 }
 
+/**
+ * @brief  打印用户与权限二级菜单（1~4、0 返回）。
+ * @param[in]  warehouse_id  当前仓库编号（本菜单不显示，保留参数以统一接口）
+ * @return  总是返回 ERR_OK
+ */
 int menu_print_user(const char *warehouse_id)
 {
     printf("\
@@ -174,6 +200,11 @@ int menu_print_user(const char *warehouse_id)
     return ERR_OK;
 }
 
+/**
+ * @brief  打印数据与备份二级菜单（1~3、0 返回）。
+ * @param[in]  warehouse_id  当前仓库编号（本菜单不显示，保留参数以统一接口）
+ * @return  总是返回 ERR_OK
+ */
 int menu_print_backup(const char *warehouse_id)
 {
     printf("\
@@ -189,6 +220,11 @@ int menu_print_backup(const char *warehouse_id)
     return ERR_OK;
 }
 
+/**
+ * @brief  打印通知公告二级菜单（1~2、0 返回）。
+ * @param[in]  warehouse_id  当前仓库编号（本菜单不显示，保留参数以统一接口）
+ * @return  总是返回 ERR_OK
+ */
 int menu_print_notice(const char *warehouse_id)
 {
     printf("\

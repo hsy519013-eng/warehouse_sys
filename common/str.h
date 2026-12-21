@@ -14,19 +14,6 @@
 
 #include <stddef.h>
 
-/*
- * 命名约定（表 10-3 函数行）
- *   前缀 str_ + 白名单动词 + 名词
- *   禁止：双前缀（str_util_xxx）、str2_xxx、大小写漂移（Str_Trim）
- *   禁止：把规范（七）已禁用的 strcpy / strcat / sprintf 包一层再起名（str_copy / str_cat）
- *
- * 待登记函数
- *   str_trim      去首尾空白，原地修改，返回新长度
- *   str_find      查找子串，返回偏移，未找到返回 -1
- *   str_format    按格式写入缓冲，内部 snprintf 并检查返回值
- *   str_load      从文件读一行到缓冲，内部 fgets
- */
-
 int str_len(const char *str);
 int str_copy(char *dest, const char *src, int start, int end);
 int str_reverse(char *dest, const char *src);

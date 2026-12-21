@@ -14,31 +14,57 @@
 #include "str.h"
 #include "config.h"
 
-/* TODO([姓名], 2026-12-04): 按 num.h 登记的清单实现函数体。
- *   内部一律 strtol / strtoll 并检查 endptr，不得用 atoi（规范（七）禁用清单）；
- *   解析失败的出参先置默认值（表 10-6「出参先置默认」）。 */
-
-
+/**
+ * @brief  返回两个整数中的较小值。
+ * @param[in]  left   第一个整数
+ * @param[in]  right  第二个整数
+ * @return  较小值
+ */
 int num_min_int(int left, int right)
 {
     return left < right ? left : right;
 }
 
+/**
+ * @brief  返回两个整数中的较大值。
+ * @param[in]  left   第一个整数
+ * @param[in]  right  第二个整数
+ * @return  较大值
+ */
 int num_max_int(int left, int right)
 {
     return left > right ? left : right;
 }
 
+/**
+ * @brief  返回两个浮点数中的较小值。
+ * @param[in]  left   第一个浮点数
+ * @param[in]  right  第二个浮点数
+ * @return  较小值
+ */
 double num_min_double(double left, double right)
 {
     return left < right ? left : right;
 }
 
+/**
+ * @brief  返回两个浮点数中的较大值。
+ * @param[in]  left   第一个浮点数
+ * @param[in]  right  第二个浮点数
+ * @return  较大值
+ */
 double num_max_double(double left, double right)
 {
     return left > right ? left : right;
 }
 
+/**
+ * @brief  带误差阈值地比较两个 double。
+ * @param[in]  left   左值
+ * @param[in]  right  右值
+ * @param[in]  eps    误差阈值，|left - right| < eps 视为相等
+ * @return  0 相等；1 left 大于 right；-1 left 小于 right
+ */
 int num_cmp_double(double left, double right, double eps)
 {
     if (fabs(left - right) < eps) {
@@ -50,6 +76,12 @@ int num_cmp_double(double left, double right, double eps)
     }
 }
 
+/**
+ * @brief  统计整数的十进制位数。
+ * @param[in]  num  待统计的整数
+ * @return  位数；num 为 0 时返回 0
+ * @note    负数按绝对值逐位除以 10 统计。
+ */
 int num_len(int num)
 {
     int len = 0;
@@ -60,6 +92,14 @@ int num_len(int num)
     return len;
 }
 
+/**
+ * @brief  把文本解析为十进制整数（允许首尾空白与可选负号）。
+ * @param[in]  text     待解析文本
+ * @param[out] p_value  解析结果，不可为 NULL；进入时先置 0
+ * @return  ERR_OK 成功；ERR_NULL_PTR text 为 NULL；
+ *          ERR_INVALID_ARG 空串或含非数字字符；ERR_OVERFLOW 超出范围
+ * @note    逐字符累加计算，不调用 atoi。
+ */
 int num_parse_int(const char *text, int *p_value)
 {
     if (text == NULL) {
@@ -94,6 +134,14 @@ int num_parse_int(const char *text, int *p_value)
     return ERR_OK;
 }
 
+/**
+ * @brief  把文本解析为十进制浮点数（允许首尾空白、可选负号与一个小数点）。
+ * @param[in]  text     待解析文本
+ * @param[out] p_value  解析结果，不可为 NULL；进入时先置 0
+ * @return  ERR_OK 成功；ERR_NULL_PTR text 为 NULL；
+ *          ERR_INVALID_ARG 空串、多个小数点或含非法字符；ERR_OVERFLOW 超出范围
+ * @note    整数与小数部分逐字符累加，不调用 atof。
+ */
 int num_parse_double(const char *text, double *p_value)
 {
     if (text == NULL) {
@@ -138,6 +186,11 @@ int num_parse_double(const char *text, double *p_value)
     return ERR_OK;
 }
 
+/**
+ * @brief  判断文本能否解析为合法整数。
+ * @param[in]  text  待判断文本
+ * @return  1 是合法整数；0 不是（含 text 为 NULL 的情况）
+ */
 int num_is_int(const char *text)
 {
     int temp;
@@ -148,6 +201,11 @@ int num_is_int(const char *text)
     }
 }
 
+/**
+ * @brief  判断文本能否解析为合法浮点数。
+ * @param[in]  text  待判断文本
+ * @return  1 是合法浮点数；0 不是（含 text 为 NULL 的情况）
+ */
 int num_is_double(const char *text)
 {
     double temp;

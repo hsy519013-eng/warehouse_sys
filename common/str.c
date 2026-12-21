@@ -14,10 +14,11 @@
 #include "error_code.h"
 #include "config.h"
 
-/* TODO([姓名], 2026-12-04): 按 str.h 登记的清单实现函数体。
- *   文件私有的辅助函数与变量一律 s_ 前缀（表 10-3 静态行）；
- *   读一行只用 fgets，不得出现 gets / strcpy / strcat / sprintf（规范（七））。 */
-
+/**
+ * @brief  计算字符串的字节长度（不含结尾 '\0'）。
+ * @param[in]  str  待测字符串，不可为 NULL
+ * @return  字节长度；str 为 NULL 时返回 ERR_NULL_PTR
+ */
 int str_len(const char *str)
 {
     if (str == NULL) {
@@ -30,6 +31,15 @@ int str_len(const char *str)
     return len_cnt;
 }
 
+/**
+ * @brief  把 src 的 [start, end] 闭区间子串复制到 dest，并在末尾补 '\0'。
+ * @param[out] dest   接收子串的缓冲，容量由调用方保证
+ * @param[in]  src    源字符串
+ * @param[in]  start  起始下标（0 起）
+ * @param[in]  end    结束下标（含）；为负时从末尾倒数（-1 表示最后一个字符）
+ * @return  ERR_OK 成功；ERR_NULL_PTR 指针入参为空；ERR_INVALID_ARG 区间非法
+ * @note    src 为空串时直接把 dest 置为空串，不检查 dest 容量。
+ */
 int str_copy(char *dest, const char *src, int start, int end)
 {
     if (dest == NULL && src == NULL) {
@@ -54,6 +64,13 @@ int str_copy(char *dest, const char *src, int start, int end)
     return ERR_OK;
 }
 
+/**
+ * @brief  把字符串 raw 重复 times 次后写入 text。
+ * @param[out] text   接收重复结果的缓冲，容量由调用方保证
+ * @param[in]  raw    要重复的字符串
+ * @param[in]  times  重复次数，须大于 0
+ * @return  ERR_OK 成功；ERR_NULL_PTR 参数为空；ERR_INVALID_ARG times 不为正
+ */
 int str_repeat(char *text, const char *raw, int times)
 {
     if (text == NULL || raw == NULL) {
@@ -70,6 +87,12 @@ int str_repeat(char *text, const char *raw, int times)
     return ERR_OK;
 }
 
+/**
+ * @brief  原地去掉字符串首尾的空格、'\n'、'\r'。
+ * @param[in,out] raw  待裁剪的字符串，内容被左移并补 '\0'
+ * @return  ERR_OK 成功；ERR_NULL_PTR raw 为 NULL
+ * @note    全空白字符串裁剪后变为空串。
+ */
 int str_trim(char *raw)
 {
     if (raw == NULL) {
@@ -95,6 +118,13 @@ int str_trim(char *raw)
     return ERR_OK;
 }
 
+/**
+ * @brief  按字节序比较两个字符串。
+ * @param[in]  left   左串
+ * @param[in]  right  右串
+ * @return  0 两串相等；1 left 大于 right；-1 left 小于 right
+ * @note    逐字节比较，不处理 NULL 入参。
+ */
 int str_cmp(const char *left, const char *right)
 {
     for (; *left != '\0' && *right != '\0'; left++, right++) {
@@ -113,6 +143,13 @@ int str_cmp(const char *left, const char *right)
     }
 }
 
+/**
+ * @brief  在 haystack 中查找子串 needle 首次出现的位置。
+ * @param[in]  haystack  被查找的主串
+ * @param[in]  needle    要查找的子串
+ * @return  命中返回起始下标（0 起，字节偏移）；未找到返回 -1；
+ *          任一参数为 NULL 返回 ERR_NULL_PTR
+ */
 int str_find(const char *haystack, const char *needle)
 {
     if (haystack == NULL || needle == NULL) {
@@ -140,6 +177,12 @@ int str_find(const char *haystack, const char *needle)
     return -1;
 }
 
+/**
+ * @brief  统计子串 needle 在 haystack 中出现的次数。
+ * @param[in]  haystack  主串
+ * @param[in]  needle    要统计的子串
+ * @return  出现次数；任一参数为 NULL 返回 ERR_NULL_PTR
+ */
 int str_count(const char *haystack, const char *needle)
 {
     if (haystack == NULL || needle == NULL) {
@@ -159,6 +202,16 @@ int str_count(const char *haystack, const char *needle)
     return count;
 }
 
+/**
+ * @brief  按 printf 风格格式把可变参数写入 dest。
+ * @param[out] dest   接收格式化结果的缓冲
+ * @param[in]  cap    dest 的容量（字节，含结尾 '\0'）
+ * @param[in]  fstr   格式串
+ * @param[in]  ...    与格式串匹配的可变参数
+ * @return  ERR_OK 成功；ERR_NULL_PTR dest 为 NULL；ERR_INVALID_ARG 格式化失败；
+ *          ERR_BUF_SMALL 结果超过 cap
+ * @note    内部走 vsnprintf；截断时 dest 仍以 '\0' 收尾。
+ */
 int str_format(char *dest, int cap, const char *fstr, ...)
 {
     if (dest == NULL) {
@@ -177,6 +230,16 @@ int str_format(char *dest, int cap, const char *fstr, ...)
     }
 }
 
+/**
+ * @brief  打印提示语并从标准输入读取一行文本（去掉行尾换行）。
+ * @param[out] input   接收输入内容的缓冲
+ * @param[in]  size    input 的容量（字节）
+ * @param[in]  prompt  提示语，不可为 NULL
+ * @return  ERR_OK 读取成功；ERR_NULL_PTR input 为 NULL；
+ *          ERR_OVERFLOW size 超出允许范围；ERR_BUF_SMALL size 过小或输入行超长；
+ *          ERR_IO 读取失败
+ * @note    输入行超长时丢弃该行剩余字符再返回 ERR_BUF_SMALL，避免残留污染下一次读取。
+ */
 int str_load(char *input, int size, const char *prompt)
 {
     if (input == NULL) {
@@ -206,6 +269,12 @@ int str_load(char *input, int size, const char *prompt)
     return ERR_OK;
 }
 
+/**
+ * @brief  把 src 逆序复制到 dest。
+ * @param[out] dest  接收逆序结果的缓冲，容量至少为 str_len(src) + 1
+ * @param[in]  src   源字符串
+ * @return  ERR_OK 成功；ERR_NULL_PTR 参数为空
+ */
 int str_reverse(char *dest, const char *src)
 {
     if (dest == NULL || src == NULL) {
@@ -220,6 +289,16 @@ int str_reverse(char *dest, const char *src)
     return ERR_OK;
 }
 
+/**
+ * @brief  文本超过 limit 时在字符边界处截断，并在末尾覆写掩码 mask。
+ * @param[in,out] text   待截断字符串，原地修改
+ * @param[in]     limit  结果允许的最大字节数
+ * @param[in]     mask   末尾掩码，如 "..."
+ * @return  ERR_OK 未超长或截断成功；ERR_NULL_PTR 参数为空；
+ *          ERR_INVALID_ARG mask 为空串；ERR_BUF_SMALL text 或 limit 放不下掩码
+ * @note    按 GBK 字符宽度（首字节 0x81~0xFE 占 2 字节）寻找边界，
+ *          保证掩码不会落到汉字的第二字节上。
+ */
 int str_mask(char *text, int limit, const char *mask)
 {
     int text_len;
@@ -239,13 +318,12 @@ int str_mask(char *text, int limit, const char *mask)
     if (text_len < mask_len || limit < mask_len) {
         return ERR_BUF_SMALL;
     }
-    /* 按字符前进：GBK 首字节 0x81~0xFE 占 2 字节，其余占 1 字节 */
     while (prefix_len < text_len) {
         unsigned char ch = (unsigned char)text[prefix_len];
         int width = (ch >= 0x81 && ch <= 0xFE) ? 2 : 1;
 
         if (prefix_len + width > limit - mask_len) {
-            break; // 再放一个完整字就超了，停在上一个边界
+            break;
         }
         prefix_len += width;
     }

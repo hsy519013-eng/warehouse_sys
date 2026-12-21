@@ -16,29 +16,6 @@
 #include <stddef.h>
 #include "config.h"
 
-/*
- * 命名约定（表 10-3 结构体类型行 / 表 10-4 字段行）
- *   类型名    PascalCase，禁止 _t / _s / _e / _u 后缀
- *   字段名    全小写下划线，语义完整不缩写（禁用 cnt / n / a1 / tmp / ptr）
- *   单位      字段行尾必须注明单位（分 / 件 / 天），见表 10-4
- *   布尔字段  is_ / has_ / can_ 开头，用 int 表达
- *   指针字段  p_ 前缀
- *
- * 待登记类型清单（编码时按此名实现，不允许再起别名）
- *   仓库信息（A）  Warehouse     wh_
- *   库存（B）      StockItem     st_
- *                  StockLog      st_    库存变动流水
- *   订单（C）      Order         od_
- *                  OrderLine     od_    订单明细行
- *   入库（D）      InboundNote   ib_
- *   出库（E）      OutboundNote  ob_
- *   报表（F）      ReportFilter  rp_    报表查询条件
- *   系统设置（G）  CfgItem       cfg_   运行时参数项
- *                  User          usr_
- *                  Role          usr_   角色与权限位
- *   通知（H）      Notice        notice_
- */
-
 enum Page {
     MAINPAGE = 000,
     WAREHOUSEPAGE = 110,
@@ -53,7 +30,7 @@ enum Page {
 };
 
 typedef struct Date {
-    int year;
+    int year; 
     int month;
     int day;
 } Date;
