@@ -51,25 +51,186 @@ int main(int argc, char *argv[])
     log_init("./warehouse_sys.log");
     log_save(__func__, __LINE__, ERR_OK, "程序启动");
 
-    if (argc == 2 && str_cmp(argv[1], "--test") == 0) {
-        vision_system();
-        system("pause");
-    }
     if (argc == 1) {
-        printf("缺少参数, 输入--help查看帮助文档");
-    }
-    if (argc == 2 && str_cmp(argv[1], "--version") == 0) {
+        printf("缺少参数, 输入--help查看帮助文档\n");
+    } else if (argc == 2 && str_cmp(argv[1], "--test") == 0) {
+        // vision_system();
+        // system("pause");
+    } else if (argc == 2 && str_cmp(argv[1], "--version") == 0) {
         printf("版本号: 1.0.0\n");
-    }
-    if (argc == 2 && str_cmp(argv[1], "--help") == 0) {
+    } else if (argc == 2 && str_cmp(argv[1], "--help") == 0) {
         printf("--version               打印版本号\n");
         printf("--help                  查看帮助\n");
         printf("--visionable            显示可视化界面\n");
-    }
-    if (argc == 2 && str_cmp(argv[1], "--visionable") == 0) {
+        printf("-wh                     仓库信息管理\n");
+    } else if (argc == 2 && str_cmp(argv[1], "--visionable") == 0) {
         vision_system();
+    } else if (str_cmp(argv[1], "-wh") == 0) {
+        if (argc == 2) {
+            printf("缺少参数, 输入--help查看帮助文档\n");
+        } else if (str_cmp(argv[2], "--help") == 0) {
+            if (argc != 3) {
+                printf("参数错误\n");
+            } else {
+                printf("--list                      列出仓库信息\n");
+                printf("--add                       添加新仓库\n");
+                printf("--remove                    删除仓库\n");
+                printf("--change                    更改仓库信息\n");
+                printf("\n分别可以缩写成 -l -a -r -c\n");
+            }
+        } else if (str_cmp(argv[2], "--list") == 0 || str_cmp(argv[2], "-l") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("-a           查看全部仓库\n");
+                printf("-s [关键字]  查看含关键词的仓库\n");
+            } else if (str_cmp(argv[3], "-a") == 0) {
+                wh_list();
+            } else if (str_cmp(argv[3], "-s") == 0) {
+                if (argc < 5) {
+                    printf("缺少参数\n");
+                    printf("-s [关键字]  查看含关键词的仓库\n");
+                } else {
+                    wh_search(argv[4]);
+                }
+            } else {
+                printf("参数错误\n");
+                printf("-a           查看全部仓库\n");
+                printf("-s [关键字]  查看含关键词的仓库\n");
+            }
+        } else if (str_cmp(argv[2], "--add") == 0 || str_cmp(argv[2], "-a") == 0) {
+            if (argc < 8) {
+                printf("缺少参数\n");
+                printf("[仓库编码] [仓库名称] [仓库位置] [仓库面积] [仓库管理员]\n");
+            } else if (wh_search_code(argv[3]) != -1) {
+                printf("仓库已存在\n");
+            } else if (!num_is_int(argv[6])) {
+                printf("参数错误: 面积非数字\n");
+            } else {
+                Warehouse warehouse;
+                char area_text[WMS_INPUT_CAP];
+                char *p_area;
+                int area = 0;
+                int sign = 1;
+                str_copy(area_text, argv[6], 0, -1);
+                str_trim(area_text);
+                p_area = area_text;
+                if (*p_area == '-') {
+                    sign = -1;
+                    p_area++;
+                }
+                while (*p_area != '\0') {
+                    area = area * 10 + (*p_area - '0');
+                    p_area++;
+                }
+                str_copy(warehouse.code, argv[3], 0, -1);
+                str_copy(warehouse.name, argv[4], 0, -1);
+                str_copy(warehouse.location, argv[5], 0, -1);
+                str_copy(warehouse.manager, argv[7], 0, -1);
+                warehouse.area = sign * area;
+                wh_add(&warehouse);
+                printf("录入完毕!\n");
+                wh_find(wh_search_code(warehouse.code));
+            }
+        } else if (str_cmp(argv[2], "--remove") == 0 || str_cmp(argv[2], "-r") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[仓库编码]\n");
+            } else {
+                int row = wh_search_code(argv[3]);
+                if (row < 0) {
+                    printf("仓库不存在\n");
+                } else {
+                    wh_remove(row);
+                    printf("删除完毕!\n");
+                }
+            }
+        } else if (str_cmp(argv[2], "--change") == 0 || str_cmp(argv[2], "-c") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("第一个参数:[仓库编码]\n");
+                printf("后面每两个参数为一组:\n");
+                printf("[-字段名] [新值]\n");
+                printf("字段名可选: -name -location -area -manager\n");
+            } else if ((argc - 4) % 2 != 0) {
+                printf("缺少参数\n");
+                printf("字段 %s 缺少新值\n", argv[argc - 1]);
+                printf("字段名可选: -name -location -area -manager\n");
+            } else {
+                int row = wh_search_code(argv[3]);
+                if (row < 0) {
+                    printf("仓库不存在\n");
+                } else {
+                    Table *p_table = (Table*)malloc(sizeof(Table));
+                    Warehouse warehouse;
+                    char area_text[WMS_INPUT_CAP];
+                    char *p_area;
+                    int area = 0;
+                    int sign = 1;
+                    int valid = 1;
+                    csv_load(p_table, WMS_WHFILE_PATH);
+                    str_copy(warehouse.code, p_table->td[row][WH_CODE], 0, -1);
+                    str_copy(warehouse.name, p_table->td[row][WH_NAME], 0, -1);
+                    str_copy(warehouse.location, p_table->td[row][WH_LOCATION], 0, -1);
+                    str_copy(warehouse.manager, p_table->td[row][WH_MANAGER], 0, -1);
+                    str_copy(area_text, p_table->td[row][WH_AREA], 0, -1);
+                    str_trim(area_text);
+                    p_area = area_text;
+                    if (*p_area == '-') {
+                        sign = -1;
+                        p_area++;
+                    }
+                    while (*p_area != '\0') {
+                        area = area * 10 + (*p_area - '0');
+                        p_area++;
+                    }
+                    warehouse.area = sign * area;
+                    csv_free(&p_table);
+                    for (int i = 4; i + 1 < argc; i += 2) {
+                        if (str_cmp(argv[i], "-name") == 0) {
+                            str_copy(warehouse.name, argv[i + 1], 0, -1);
+                        } else if (str_cmp(argv[i], "-location") == 0) {
+                            str_copy(warehouse.location, argv[i + 1], 0, -1);
+                        } else if (str_cmp(argv[i], "-manager") == 0) {
+                            str_copy(warehouse.manager, argv[i + 1], 0, -1);
+                        } else if (str_cmp(argv[i], "-area") == 0) {
+                            if (!num_is_int(argv[i + 1])) {
+                                printf("参数错误: 面积非数字\n");
+                                valid = 0;
+                                break;
+                            }
+                            str_copy(area_text, argv[i + 1], 0, -1);
+                            str_trim(area_text);
+                            area = 0;
+                            sign = 1;
+                            p_area = area_text;
+                            if (*p_area == '-') {
+                                sign = -1;
+                                p_area++;
+                            }
+                            while (*p_area != '\0') {
+                                area = area * 10 + (*p_area - '0');
+                                p_area++;
+                            }
+                            warehouse.area = sign * area;
+                        } else {
+                            printf("参数错误: 未知字段 %s\n", argv[i]);
+                            valid = 0;
+                            break;
+                        }
+                    }
+                    if (valid) {
+                        wh_update(row, &warehouse);
+                        printf("更改完毕!\n");
+                        wh_find(row);
+                    }
+                }
+            }
+        } else {
+            printf("参数错误\n");
+        }
+    } else {
+        printf("参数错误\n");
     }
-
     log_close();
 }
 

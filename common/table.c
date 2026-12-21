@@ -113,7 +113,7 @@ int table_parse_update_row(Table *table, const char *raw, int row)
 int table_print_header(const Table *table)
 {
     for (int i = 0; i < table->column; i++) {
-        char *head_temp = (char*)malloc(sizeof(char) * str_len(table->th[i]));
+        char *head_temp = (char*)malloc(sizeof(char) * str_len(table->th[i]) + 1);
         str_copy(head_temp, table->th[i], 0, -1);
         str_mask(head_temp, WMS_TABLE_WIDTH, "...");
         printf("%-"WMS_TABLE_WIDTH_FORMAT"s|", head_temp);
@@ -132,7 +132,7 @@ int table_print_header(const Table *table)
 int table_print_row(const Table *table, int row)
 {
     for (int i = 0; i < table->column; i++) {
-        char *data_temp = (char*)malloc(sizeof(char) * str_len(table->td[row][i]));
+        char *data_temp = (char*)malloc(sizeof(char) * str_len(table->td[row][i]) + 1);
         str_copy(data_temp, table->td[row][i], 0, -1);
         str_mask(data_temp, WMS_TABLE_WIDTH, "...");
         printf("%-"WMS_TABLE_WIDTH_FORMAT"s|", data_temp);
