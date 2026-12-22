@@ -1,7 +1,7 @@
 /**
  * @file    num.h
  * @brief   数值解析与格式化。公共层，替代 atoi / atof 的唯一入口。
- * @author  [姓名]
+ * @author  黄硕
  * @date    2026-12-04
  * @version 1.0.0
  * @note    num_parse_long 是规范（七）正文直接指定的固定名。任何用户输入转数值

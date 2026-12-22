@@ -1,7 +1,7 @@
 /**
  * @file    warehouse.c
  * @brief   仓库信息管理的实现。标识符命名要求见 warehouse.h 顶部注释块。
- * @author  [姓名]
+ * @author  黄硕
  * @date    2026-12-04
  * @version 1.0.0
  */

@@ -1,7 +1,7 @@
 /**
  * @file    csv.h
  * @brief   CSV 读写：把一张业务表整体载入内存、修改后整体落盘。
- * @author  [姓名]
+ * @author  黄硕
  * @date    2026-12-04
  * @version 1.0.0
  * @note    每个 csv_load 成功必须对应一次 csv_free（规范（六）文件配对 / 内存配对行）。

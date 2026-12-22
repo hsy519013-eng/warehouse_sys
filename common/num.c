@@ -1,7 +1,7 @@
 /**
  * @file    num.c
  * @brief   数值解析与格式化的实现。标识符命名要求见 num.h 顶部注释块。
- * @author  [姓名]
+ * @author  黄硕
  * @date    2026-12-04
  * @version 1.0.0
  */

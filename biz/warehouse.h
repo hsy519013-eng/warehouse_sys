@@ -1,7 +1,7 @@
 /**
  * @file    warehouse.h
  * @brief   仓库信息管理（需求 A）：仓库主档的录入、修改、删除、跨仓查询。
- * @author  [姓名]
+ * @author  黄硕
  * @date    2026-12-04
  * @version 1.0.0
  */
