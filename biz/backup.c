@@ -7,6 +7,17 @@
  */
 
 #include "backup.h"
+#include <stddef.h>
+#include <stdlib.h>
+#include <time.h>
+#include "../common/csv.h"
+#include "../common/str.h"
+#include "../common/log.h"
+#include "../common/types.h"
+#include "../common/error_code.h"
+#include "../common/error_msg.h"
+#include "../common/config.h"
+#include "../common/table.h"
 
 /*
  * 实现须知（编码时按此五条落地）
@@ -28,6 +39,71 @@
  *   5. 本模块不 printf：失败文案走 msg 出参，屏幕输出由菜单层 err_print 负责，
  *      保持"一个错误只喊一次"。
  */
+
+int bak_create(void)
+{
+    time_t t_now = time(NULL);
+    if (t_now == (time_t) - 1) {
+        // time() 无法从系统取得当前时间，返回 (time_t)-1
+        return ERR_IO;
+    }
+    struct tm *p_now = localtime(&t_now);
+    char cmd_time_buf[WMS_CMD_LEN];
+    size_t rc = strftime(cmd_time_buf, sizeof(cmd_time_buf), "mkdir backup\\%Y-%m-%d-%H-%M-%S \
+    && copy .\\csv\\*.csv .\\backup\\%Y-%m-%d-%H-%M-%S", p_now);
+    if (rc == 0) {
+        return ERR_BUF_SMALL;
+    }
+    system(cmd_time_buf);
+    log_save(__func__, __LINE__, ERR_OK, "生成了一条备份");
+    return ERR_OK;
+}
+
+int bak_list(void)
+{
+    system("echo 备份列表 > .\\temp\\dir_temp.csv && dir .\\backup /b >> .\\temp\\dir_temp.csv");
+    Table *table = (Table*)malloc(sizeof(Table));
+    csv_load(table, "./temp/dir_temp.csv");
+    table_print_all(table);
+    csv_free(&table);
+    return ERR_OK;
+}
+
+int bak_remove(const char *backup_file)
+{
+    system("echo 备份列表 > .\\temp\\dir_temp.csv && dir .\\backup /b >> .\\temp\\dir_temp.csv");
+    Table *table = (Table*)malloc(sizeof(Table));
+    csv_load(table, "./temp/dir_temp.csv");
+    for (int i = 0; i < table->data_row; i++) {
+        if (str_cmp(backup_file, table->td[i][0]) == 0) {
+            char cmd_buf[WMS_CMD_LEN];
+            str_format(cmd_buf, sizeof(cmd_buf), "rmdir /s /q .\\backup\\%s", backup_file);
+            system(cmd_buf);
+            csv_free(&table);
+            return ERR_OK;
+        }
+    }
+    csv_free(&table);
+    return ERR_NOT_FOUND;
+}
+
+int bak_load(const char *backup_file)
+{
+    system("echo 备份列表 > .\\temp\\dir_temp.csv && dir .\\backup /b >> .\\temp\\dir_temp.csv");
+    Table *table = (Table*)malloc(sizeof(Table));
+    csv_load(table, "./temp/dir_temp.csv");
+    for (int i = 0; i < table->data_row; i++) {
+        if (str_cmp(backup_file, table->td[i][0]) == 0) {
+            char cmd_buf[WMS_CMD_LEN];
+            str_format(cmd_buf, sizeof(cmd_buf), "copy .\\backup\\%s\\*.csv .\\csv", backup_file);
+            system(cmd_buf);
+            csv_free(&table);
+            return ERR_OK;
+        }
+    }
+    csv_free(&table);
+    return ERR_NOT_FOUND;
+}
 
 /* TODO(黄硕, 2026-12-07): 按 backup.h 的登记清单实现 bak_create / bak_list /
  *   bak_validate / bak_load / bak_remove。 */

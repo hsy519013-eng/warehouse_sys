@@ -30,13 +30,14 @@
 // 各种长度限制
 #define WMS_MSG_CAP 128
 #define WMS_INPUT_CAP 512
+#define WMS_CMD_LEN 128
 #define WMS_CODE_LEN 64
 #define WMS_NAME_LEN 64
 #define WMS_TABLE_CAP 32
 #define WMS_TABLE_LEN 32
 #define WMS_MAX_LINES 512
-#define WMS_TABLE_WIDTH 13
-#define WMS_TABLE_WIDTH_FORMAT "13"
+#define WMS_TABLE_WIDTH 20
+#define WMS_TABLE_WIDTH_FORMAT "20"
 
 // 快捷操作类宏
 #define WMS_BACK "<-"

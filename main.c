@@ -32,6 +32,7 @@
 #include "biz/stock.h"
 #include "biz/user.h"
 #include "biz/warehouse.h"
+#include "biz/backup.h"
 
 static enum Page current_page = MAINPAGE;
 static char *warehouse_code = NULL;
@@ -68,8 +69,9 @@ void s_console_parse(int argc, char *argv[])
     if (argc == 1) {
         printf("缺少参数, 输入--help查看帮助文档\n");
     } else if (argc == 2 && str_cmp(argv[1], "--test") == 0) {
-        // s_vision_system();
-        // system("pause");
+        // bak_list();
+        s_vision_system();
+        system("pause");
     } else if (argc == 2 && str_cmp(argv[1], "--version") == 0) {
         printf("版本号: 1.0.0\n");
     } else if (argc == 2 && str_cmp(argv[1], "--help") == 0) {
@@ -701,7 +703,7 @@ void s_vision_system(void)
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
-                if (rc == ERR_OK && code >= 0 && code <= 9) {
+                if (rc == ERR_OK && code >= 0 && code <= 4) {
                     break;
                 } else {
                     s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
@@ -713,12 +715,43 @@ void s_vision_system(void)
                 current_page = MAINPAGE;
                 break;
             case 1:
+                system("cls");
+                bak_list();
+                system("pause");
                 break;
             case 2:
+                system("cls");
+                printf("输入 <- 返回\n\n");
+                bak_list();
+                VISION_INPUT(input, "<-", "\n请完整复制备份文件名:");
+                if (bak_load(input) == ERR_OK) {
+                    system("cls");
+                    printf("恢复到时间%s成功\n", input);
+                } else {
+                    system("cls");
+                    printf("恢复失败\n");
+                }
+                system("pause");
                 break;
             case 3:
+                bak_create();
+                system("cls");
+                printf("备份保存成功\n\n");
+                system("pause");
                 break;
             case 4:
+                system("cls");
+                printf("输入 <- 返回\n\n");
+                bak_list();
+                VISION_INPUT(input, "<-", "\n请完整复制备份文件名:");
+                if (bak_remove(input) == ERR_OK) {
+                    system("cls");
+                    printf("删除成功\n");
+                } else {
+                    system("cls");
+                    printf("删除失败\n");
+                }
+                system("pause");
                 break;
             default:
                 break;

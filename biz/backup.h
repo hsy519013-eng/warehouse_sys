@@ -14,6 +14,8 @@
 #ifndef WMS_BACKUP_H
 #define WMS_BACKUP_H
 
+#include <stddef.h>
+
 /*
  * 包含说明：本文件当前无原型，故不包含任何头文件（谁用谁包含）。
  * 原型落地时按实际用到的类型补：size_t 补 <stddef.h>，BackupInfo 补 types.h。
@@ -46,5 +48,10 @@
  * 返回码复用现有码，不新增：读失败 ERR_IO、备份不存在 ERR_NOT_FOUND、
  * 同一秒重复生成 ERR_DUP_KEY、在用不可删 ERR_BAD_STATE。
  */
+
+int bak_create(void);
+int bak_list(void);
+int bak_remove(const char *backup_file);
+int bak_load(const char *backup_file);
 
 #endif /* WMS_BACKUP_H */
