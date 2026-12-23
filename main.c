@@ -62,7 +62,8 @@ int main(int argc, char *argv[])
  * @param[in]  argv  命令行参数数组，argv[0] 为程序名，argv[1] 起为实际参数
  * @return  无；命令执行结果直接打印到控制台，参数缺失或非法时打印对应提示后返回
  * @note    只做参数解析与分发，具体业务委托给 wh_* 等 biz 接口；
- *          支持 --test、--version、--help、--visionable 以及 -wh 的 --list/--add/--remove/--change。
+ *          支持 --test、--version、--help、--visionable 以及 -wh 的 --list/--add/--remove/--change、
+ *          -bk 的 --list/--save/--remove/--load。
  */
 void s_console_parse(int argc, char *argv[])
 {
@@ -70,8 +71,8 @@ void s_console_parse(int argc, char *argv[])
         printf("缺少参数, 输入--help查看帮助文档\n");
     } else if (argc == 2 && str_cmp(argv[1], "--test") == 0) {
         // bak_list();
-        s_vision_system();
-        system("pause");
+        // s_vision_system();
+        // system("pause");
     } else if (argc == 2 && str_cmp(argv[1], "--version") == 0) {
         printf("版本号: 1.0.0\n");
     } else if (argc == 2 && str_cmp(argv[1], "--help") == 0) {
@@ -79,6 +80,7 @@ void s_console_parse(int argc, char *argv[])
         printf("--help                  查看帮助\n");
         printf("--visionable            显示可视化界面\n");
         printf("-wh                     仓库信息管理\n");
+        printf("-bk                     仓库备份管理\n");
     } else if (argc == 2 && str_cmp(argv[1], "--visionable") == 0) {
         s_vision_system();
     } else if (str_cmp(argv[1], "-wh") == 0) {
@@ -239,6 +241,59 @@ void s_console_parse(int argc, char *argv[])
                         printf("更改完毕!\n");
                         wh_find(row);
                     }
+                }
+            }
+        } else {
+            printf("参数错误\n");
+        }
+    } else if (str_cmp(argv[1], "-bk") == 0) {
+        if (argc == 2) {
+            printf("缺少参数, 输入--help查看帮助文档\n");
+        } else if (str_cmp(argv[2], "--help") == 0) {
+            if (argc != 3) {
+                printf("参数错误\n");
+            } else {
+                printf("--list                       列出已有备份\n");
+                printf("--save                       生成一份新备份\n");
+                printf("--remove [备份文件]          删除指定备份\n");
+                printf("--load [备份文件]            从指定备份恢复数据\n");
+                printf("\n分别可以缩写成 -l -s -r -L\n");
+            }
+        } else if (str_cmp(argv[2], "--list") == 0 || str_cmp(argv[2], "-l") == 0) {
+            bak_list();
+        } else if (str_cmp(argv[2], "--save") == 0 || str_cmp(argv[2], "-s") == 0) {
+            int rc = bak_create();
+            if (rc == ERR_OK) {
+                printf("备份生成完毕!\n");
+            } else {
+                printf("备份生成失败\n");
+            }
+        } else if (str_cmp(argv[2], "--remove") == 0 || str_cmp(argv[2], "-r") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[备份文件]\n");
+            } else {
+                int rc = bak_remove(argv[3]);
+                if (rc == ERR_NOT_FOUND) {
+                    printf("备份不存在\n");
+                } else if (rc == ERR_OK) {
+                    printf("删除完毕!\n");
+                } else {
+                    printf("备份删除失败\n");
+                }
+            }
+        } else if (str_cmp(argv[2], "--load") == 0 || str_cmp(argv[2], "-L") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[备份文件]\n");
+            } else {
+                int rc = bak_load(argv[3]);
+                if (rc == ERR_NOT_FOUND) {
+                    printf("备份不存在\n");
+                } else if (rc == ERR_OK) {
+                    printf("恢复完毕!\n");
+                } else {
+                    printf("备份恢复失败\n");
                 }
             }
         } else {
