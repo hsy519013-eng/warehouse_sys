@@ -31,6 +31,7 @@ int csv_load(Table *table, const char *filename)
     }
     char head_line[WMS_INPUT_CAP];
     if (!fgets(head_line, WMS_INPUT_CAP, csvfile)) {
+        fclose(csvfile);
         return ERR_IO;
     }
     int rc = table_parse_head(table, head_line);
@@ -40,13 +41,11 @@ int csv_load(Table *table, const char *filename)
     }
     char row_line[WMS_INPUT_CAP];
     while (fgets(row_line, WMS_INPUT_CAP, csvfile)) {
-        table_parse_row(table, row_line);
-        if (feof(csvfile)) {
-            break;
-        } else if (table->data_row >= WMS_MAX_LINES) {
+        if (table->data_row >= WMS_MAX_LINES) {
             fclose(csvfile);
             return ERR_LINES_EXCEED;
         }
+        table_parse_row(table, row_line);
     }
     fclose(csvfile);
     return ERR_OK;

@@ -38,22 +38,23 @@ int str_len(const char *str)
  * @param[in]  start  起始下标（0 起）
  * @param[in]  end    结束下标（含）；为负时从末尾倒数（-1 表示最后一个字符）
  * @return  ERR_OK 成功；ERR_NULL_PTR 指针入参为空；ERR_INVALID_ARG 区间非法
- * @note    src 为空串时直接把 dest 置为空串，不检查 dest 容量。
+ * @note    不检查 dest 容量；src 为空串时直接把 dest 置为空串，且不校验 start/end。
  */
 int str_copy(char *dest, const char *src, int start, int end)
 {
-    if (dest == NULL && src == NULL) {
+    if (dest == NULL || src == NULL) {
         return ERR_NULL_PTR;
     }
-    if (str_len(src) == 0) {
+    int len = str_len(src);
+    if (len == 0) {
         *dest = '\0';
         return ERR_OK;
     }
-    if (end >= 0 && end < start || end < 0 && str_len(src) + end < start) {
+    if (end < 0) end = len + end;
+    if (start < 0 || end < 0 || start > end || end >= len)
         return ERR_INVALID_ARG;
-    }
     const char *src_start_temp = src + start;
-    const char *src_end_temp = end < 0 ? src + str_len(src) + end : src + end;
+    const char *src_end_temp = end < 0 ? src + len + end : src + end;
     const char *p_src_temp = src_start_temp;
     char *p_dest_temp = dest;
     while(p_src_temp != src_end_temp) {
@@ -69,7 +70,8 @@ int str_copy(char *dest, const char *src, int start, int end)
  * @param[out] text   接收重复结果的缓冲，容量由调用方保证
  * @param[in]  raw    要重复的字符串
  * @param[in]  times  重复次数，须大于 0
- * @return  ERR_OK 成功；ERR_NULL_PTR 参数为空；ERR_INVALID_ARG times 不为正
+ * @return  ERR_OK 成功；ERR_NULL_PTR 参数为空；ERR_INVALID_ARG times 不为正；
+ *          ERR_NO_MEM 临时缓冲分配失败
  */
 int str_repeat(char *text, const char *raw, int times)
 {
@@ -80,17 +82,22 @@ int str_repeat(char *text, const char *raw, int times)
         return ERR_INVALID_ARG;
     }
     char *repeated_text = (char*)malloc(sizeof(char) * times * str_len(raw) + 1);
+    if (repeated_text == NULL) {
+        return ERR_NO_MEM;
+    }
     for (int i = 0; i < times; i++) {
         str_copy(repeated_text + i * str_len(raw), raw, 0, -1);
     }
     str_copy(text, repeated_text, 0, -1);
+    free(repeated_text);
+    repeated_text = NULL;
     return ERR_OK;
 }
 
 /**
  * @brief  原地去掉字符串首尾的空格、'\n'、'\r'。
  * @param[in,out] raw  待裁剪的字符串，内容被左移并补 '\0'
- * @return  ERR_OK 成功；ERR_NULL_PTR raw 为 NULL
+ * @return  ERR_OK 成功；ERR_NULL_PTR raw 为 NULL；ERR_NO_MEM 临时缓冲分配失败
  * @note    全空白字符串裁剪后变为空串。
  */
 int str_trim(char *raw)
@@ -112,8 +119,13 @@ int str_trim(char *raw)
         *raw = '\0';
     } else {
         char *raw_temp = (char *)malloc((str_len(raw) + 1) * sizeof(char));
+        if (raw_temp == NULL) {
+            return ERR_NO_MEM;
+        }
         str_copy(raw_temp, raw, 0, -1);
         str_copy(raw, raw_temp, start, end);
+        free(raw_temp);
+        raw_temp = NULL;
     }
     return ERR_OK;
 }
@@ -182,6 +194,8 @@ int str_find(const char *haystack, const char *needle)
  * @param[in]  haystack  主串
  * @param[in]  needle    要统计的子串
  * @return  出现次数；任一参数为 NULL 返回 ERR_NULL_PTR
+ * @note    按匹配起点逐字节后移，允许重叠计数（"aaa" 中 "aa" 计 2 次）；
+ *          needle 为空串时返回 0。
  */
 int str_count(const char *haystack, const char *needle)
 {
@@ -192,9 +206,9 @@ int str_count(const char *haystack, const char *needle)
     int now_ind = 0;
     while(1) {
         int next_ind = str_find(haystack + now_ind, needle);
-        if (now_ind >= 0) {
+        if (next_ind >= 0) {
             count++;
-            now_ind += next_ind;
+            now_ind += next_ind + 1;
         } else {
             break;
         }
@@ -255,7 +269,7 @@ int str_load(char *input, int size, const char *prompt)
         return ERR_IO;
     }
     int len = str_len(input);
-    if (len > 0 && input[len - 1] == '\n' || input[len - 1] == '\r') {
+    if (len > 0 && (input[len - 1] == '\n' || input[len - 1] == '\r')) {
         input[--len] = '\0';
     } else if (!feof(stdin)) {
         while (1) {
@@ -273,7 +287,7 @@ int str_load(char *input, int size, const char *prompt)
  * @brief  把 src 逆序复制到 dest。
  * @param[out] dest  接收逆序结果的缓冲，容量至少为 str_len(src) + 1
  * @param[in]  src   源字符串
- * @return  ERR_OK 成功；ERR_NULL_PTR 参数为空
+ * @return  ERR_OK 成功；ERR_NULL_PTR 参数为空；ERR_NO_MEM 临时缓冲分配失败
  */
 int str_reverse(char *dest, const char *src)
 {
@@ -281,11 +295,17 @@ int str_reverse(char *dest, const char *src)
         return ERR_NULL_PTR;
     }
     char *src_temp = (char*)malloc(sizeof(char) * (str_len(src) + 1));
+    if (src_temp == NULL) {
+        return ERR_NO_MEM;
+    }
     int src_len = str_len(src);
+    str_copy(src_temp, src, 0, -1);
     for (int i = 0; i < src_len; i++) {
         dest[i] = src_temp[src_len - i - 1];
     }
     dest[src_len] = '\0';
+    free(src_temp);
+    src_temp = NULL;
     return ERR_OK;
 }
 
@@ -295,7 +315,7 @@ int str_reverse(char *dest, const char *src)
  * @param[in]     limit  结果允许的最大字节数
  * @param[in]     mask   末尾掩码，如 "..."
  * @return  ERR_OK 未超长或截断成功；ERR_NULL_PTR 参数为空；
- *          ERR_INVALID_ARG mask 为空串；ERR_BUF_SMALL text 或 limit 放不下掩码
+ *          ERR_INVALID_ARG mask 为空串；ERR_BUF_SMALL 需要截断但 limit 小于掩码长度
  * @note    按 GBK 字符宽度（首字节 0x81~0xFE 占 2 字节）寻找边界，
  *          保证掩码不会落到汉字的第二字节上。
  */

@@ -201,7 +201,7 @@ int menu_print_user(const char *warehouse_id)
 }
 
 /**
- * @brief  打印数据与备份二级菜单（1~3、0 返回）。
+ * @brief  打印数据与备份二级菜单（1~4、0 返回）。
  * @param[in]  warehouse_id  当前仓库编号（本菜单不显示，保留参数以统一接口）
  * @return  总是返回 ERR_OK
  */

@@ -41,12 +41,13 @@ static void s_vision_input(char *input, int size, const char *prompt);
 static void s_vision_system(void);
 
 /**
- * @brief  程序入口：初始化日志，按命令行参数分发测试、版本、帮助与可视化界面。
+ * @brief  程序入口：初始化日志，把命令行参数交给 s_console_parse 分发，结束时关闭日志。
  * @param[in]  argc  命令行参数个数
  * @param[in]  argv  命令行参数数组
  * @return  0 正常结束
  * @note    只做初始化与分发，业务判断交给各 biz 模块；
- *          支持 --test、--version、--help、--visionable 四个参数。
+ *          命令行参数全部交给 s_console_parse，支持 --test（当前为空操作）、--version、
+ *          --help、--visionable，以及 -wh、-bk 两组子命令。
  */
 int main(int argc, char *argv[])
 {
@@ -57,13 +58,14 @@ int main(int argc, char *argv[])
 }
 
 /**
- * @brief  解析命令行参数，并按参数分发到版本、帮助、可视化界面与仓库管理命令。
+ * @brief  解析命令行参数，按参数分发到版本、帮助、可视化界面以及仓库、备份管理命令。
  * @param[in]  argc  命令行参数个数
  * @param[in]  argv  命令行参数数组，argv[0] 为程序名，argv[1] 起为实际参数
  * @return  无；命令执行结果直接打印到控制台，参数缺失或非法时打印对应提示后返回
- * @note    只做参数解析与分发，具体业务委托给 wh_* 等 biz 接口；
- *          支持 --test、--version、--help、--visionable 以及 -wh 的 --list/--add/--remove/--change、
- *          -bk 的 --list/--save/--remove/--load。
+ * @note    参数解析、提示文案与调用编排都在本函数，数据读写委托给 wh_*、bak_*；
+ *          --test 为空分支（占位）；-wh 支持 --help 与 --list/--add/--remove/--change，
+ *          -bk 支持 --help 与 --list/--save/--remove/--load；缺参打印"缺少参数"，
+ *          参数非法打印"参数错误"，两者分开提示。
  */
 void s_console_parse(int argc, char *argv[])
 {
@@ -334,8 +336,9 @@ if (str_cmp(break_flag, input) == 0) {\
 /**
  * @brief  可视化界面主循环：按当前页面打印菜单、读取序号并切换页面。
  * @return  无；主菜单选择 0 时调用 exit(0) 结束进程
- * @note    循环按 current_page 区分主菜单与 9 个业务页面，
- *          各页面目前只打印菜单与校验序号，业务动作待接入 biz 模块。
+ * @note    按当前页面 current_page 区分主菜单与 9 个业务页面；仓库信息页已接入
+ *          查/搜/增/改/删/设定当前仓库，数据备份页已接入列表/恢复/保存/删除，
+ *          其余业务页目前只打印菜单并校验序号，各序号分支为空。
  */
 void s_vision_system(void)
 {
@@ -778,7 +781,7 @@ void s_vision_system(void)
                 system("cls");
                 printf("输入 <- 返回\n\n");
                 bak_list();
-                VISION_INPUT(input, "<-", "\n请完整复制备份文件名:");
+                VISION_INPUT(input, WMS_BACK, "\n请完整复制备份文件名:");
                 if (bak_load(input) == ERR_OK) {
                     system("cls");
                     printf("恢复到时间%s成功\n", input);
@@ -798,7 +801,7 @@ void s_vision_system(void)
                 system("cls");
                 printf("输入 <- 返回\n\n");
                 bak_list();
-                VISION_INPUT(input, "<-", "\n请完整复制备份文件名:");
+                VISION_INPUT(input, WMS_BACK, "\n请完整复制备份文件名:");
                 if (bak_remove(input) == ERR_OK) {
                     system("cls");
                     printf("删除成功\n");

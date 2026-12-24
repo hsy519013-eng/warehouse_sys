@@ -13,6 +13,8 @@
 #include "error_code.h"
 #include "str.h"
 
+#define CHECK_MEM_ERR(func) if (func == ERR_NO_MEM) { return ERR_NO_MEM; }
+
 /**
  * @brief  解析 CSV 表头行，按逗号切分写入 table->th[] 并确定列数。
  * @param[out] table  接收表头的表对象，进入时清零 column 与 data_row
@@ -107,18 +109,23 @@ int table_parse_update_row(Table *table, const char *raw, int row)
 /**
  * @brief  按固定列宽打印表头一行，各列用 '|' 分隔。
  * @param[in]  table  待打印表头的表
- * @return  总是返回 ERR_OK
+ * @return  ERR_OK 已打印；ERR_NO_MEM 临时缓冲分配失败
  * @note    超过 WMS_TABLE_WIDTH 的列用 "..." 掩码截断，输出到标准输出。
  */
 int table_print_header(const Table *table)
 {
+    char *head_temp = (char*)malloc(sizeof(char) * WMS_TABLE_LEN + 1);
+    if (head_temp == NULL) {
+        return ERR_NO_MEM;
+    }
     for (int i = 0; i < table->column; i++) {
-        char *head_temp = (char*)malloc(sizeof(char) * str_len(table->th[i]) + 1);
         str_copy(head_temp, table->th[i], 0, -1);
         str_mask(head_temp, WMS_TABLE_WIDTH, "...");
         printf("%-"WMS_TABLE_WIDTH_FORMAT"s|", head_temp);
     }
     printf("\n");
+    free(head_temp);
+    head_temp = NULL;
     return ERR_OK;
 }
 
@@ -126,50 +133,60 @@ int table_print_header(const Table *table)
  * @brief  按固定列宽打印指定数据行，各列用 '|' 分隔。
  * @param[in]  table  目标表
  * @param[in]  row    数据行下标（0 起）
- * @return  总是返回 ERR_OK
+ * @return  ERR_OK 已打印；ERR_NO_MEM 临时缓冲分配失败
  * @note    超过 WMS_TABLE_WIDTH 的列用 "..." 掩码截断，输出到标准输出。
  */
 int table_print_row(const Table *table, int row)
 {
+    char *data_temp = (char*)malloc(sizeof(char) * WMS_TABLE_LEN + 1);
+    if (data_temp == NULL) {
+        return ERR_NO_MEM;
+    }
     for (int i = 0; i < table->column; i++) {
-        char *data_temp = (char*)malloc(sizeof(char) * str_len(table->td[row][i]) + 1);
         str_copy(data_temp, table->td[row][i], 0, -1);
         str_mask(data_temp, WMS_TABLE_WIDTH, "...");
         printf("%-"WMS_TABLE_WIDTH_FORMAT"s|", data_temp);
     }
     printf("\n");
+    free(data_temp);
+    data_temp = NULL;
     return ERR_OK;
 }
 
 /**
  * @brief  打印一条与表格等宽的 '-' 分隔线。
  * @param[in]  table  用于计算列数的表
- * @return  总是返回 ERR_OK
+ * @return  ERR_OK 已打印；ERR_NO_MEM 临时缓冲分配失败
  * @note    分隔线长度按 (WMS_TABLE_WIDTH + 1) * 列数 计算。
  */
 int table_print_splitline(const Table *table)
 {
     char *splitline = (char*)malloc(sizeof(char) * table->column * (WMS_TABLE_WIDTH + 1) + 1);
+    if (splitline == NULL) {
+        return ERR_NO_MEM;
+    }
     str_repeat(splitline, "-", (WMS_TABLE_WIDTH + 1) * table->column);
     printf("%s\n", splitline);
+    free(splitline);
+    splitline = NULL;
     return ERR_OK;
 }
 
 /**
  * @brief  打印整张表：分隔线、表头、分隔线、全部数据行、分隔线。
  * @param[in]  table  待打印的表
- * @return  总是返回 ERR_OK
- * @note    只负责显示，不做筛选或排序。
+ * @return  ERR_OK 已打印；ERR_NO_MEM 临时缓冲分配失败
+ * @note    只负责显示，不做筛选或排序；任一子打印步骤分配失败即提前返回。
  */
 int table_print_all(const Table *table)
 {
-    table_print_splitline(table);
-    table_print_header(table);
-    table_print_splitline(table);
+    CHECK_MEM_ERR(table_print_splitline(table));
+    CHECK_MEM_ERR(table_print_header(table));
+    CHECK_MEM_ERR(table_print_splitline(table));
     for (int i = 0; i < table->data_row; i++) {
-        table_print_row(table, i);
+        CHECK_MEM_ERR(table_print_row(table, i));
     }
-    table_print_splitline(table);
+    CHECK_MEM_ERR(table_print_splitline(table));
     return ERR_OK;
 }
 
@@ -177,14 +194,15 @@ int table_print_all(const Table *table)
  * @brief  按关键字筛选并打印表：只输出任意一列包含关键字的数据行。
  * @param[in]  table     待筛选打印的表
  * @param[in]  keywords  关键字子串，不可为 NULL
- * @return  总是返回 ERR_OK
- * @note    逐格用 str_find 做子串匹配，命中即输出该行；表头与分隔线照常打印。
+ * @return  ERR_OK 已打印；ERR_NO_MEM 临时缓冲分配失败
+ * @note    逐格用 str_find 做子串匹配，命中即输出该行；表头与分隔线照常打印；
+ *          任一子打印步骤分配失败即提前返回。
  */
 int table_print_all_by_keywords(const Table *table, const char *keywords)
 {
-    table_print_splitline(table);
-    table_print_header(table);
-    table_print_splitline(table);
+    CHECK_MEM_ERR(table_print_splitline(table));
+    CHECK_MEM_ERR(table_print_header(table));
+    CHECK_MEM_ERR(table_print_splitline(table));
     for (int i = 0; i < table->data_row; i++) {
         int is_sub = 0;
         for (int j = 0; j < table->column; j++) {
@@ -194,10 +212,10 @@ int table_print_all_by_keywords(const Table *table, const char *keywords)
             }
         }
         if (is_sub) {
-            table_print_row(table, i);
+            CHECK_MEM_ERR(table_print_row(table, i));
         }
     }
-    table_print_splitline(table);
+    CHECK_MEM_ERR(table_print_splitline(table));
     return ERR_OK;
 }
 
