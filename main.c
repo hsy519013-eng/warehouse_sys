@@ -22,6 +22,7 @@
 #include "common/csv.h"
 #include "common/str.h"
 #include "common/num.h"
+#include "common/date.h"
 
 #include "biz/cfg.h"
 #include "biz/inbound.h"
@@ -72,9 +73,8 @@ void s_console_parse(int argc, char *argv[])
     if (argc == 1) {
         printf("缺少参数, 输入--help查看帮助文档\n");
     } else if (argc == 2 && str_cmp(argv[1], "--test") == 0) {
-        // bak_list();
-        // s_vision_system();
-        // system("pause");
+        s_vision_system();
+        system("pause");
     } else if (argc == 2 && str_cmp(argv[1], "--version") == 0) {
         printf("版本号: 1.0.0\n");
     } else if (argc == 2 && str_cmp(argv[1], "--help") == 0) {

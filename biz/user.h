@@ -42,4 +42,11 @@
  *   USR_DISABLED  “—Õ£”√
  */
 
+enum USER {
+    USR_VISITOR = 500,
+    USR_ADMIN,
+    USR_KEEPER,
+    USR_AUDITOR
+};
+
 #endif /* WMS_USER_H */

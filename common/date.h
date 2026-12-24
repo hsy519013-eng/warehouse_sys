@@ -11,19 +11,13 @@
 
 #ifndef WMS_DATE_H
 #define WMS_DATE_H
+#define WMS_DATE_LEN 11
 
 #include <stddef.h>
 #include "types.h"
-// 添加头文件在.c中加，这里只放和声明有关的头文件
 
-/*
- *
- * 待登记函数
- *   date_validate  只校验 Date 的年月日是否为真实存在的日期（含闰年 2 月）
- *   date_parse     把 "YYYY-MM-DD" 文本解析为 Date 并校验日历合法性；
- *                  格式错、非数字或日期不存在返回 ERR_INVALID_ARG
- *   date_format    把 Date 格式化为 "YYYY-MM-DD"；容量不足返回 ERR_BUF_SMALL
- *
- */
+int date_validate(const Date *p_date);
+int date_parse(const char *p_text, Date *p_date);
+int date_format(const Date *p_date, char *p_dest, int cap);
 
 #endif /* WMS_DATE_H */
