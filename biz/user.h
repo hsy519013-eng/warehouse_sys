@@ -52,5 +52,7 @@ enum USER {
 extern enum USER user;
 
 int user_encipher(char *ciphertext, const char *plaintext);
+int user_login();
+int user_check();
 
 #endif /* WMS_USER_H */

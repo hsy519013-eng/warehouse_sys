@@ -8,6 +8,7 @@
 
 #include "user.h"
 #include <stddef.h>
+#include <stdio.h>
 #include "../common/str.h"
 #include "../common/error_code.h"
 
@@ -26,3 +27,62 @@ int user_encipher(char *ciphertext, const char *plaintext)
     ciphertext[len] = '\0';
     return ERR_OK;
 }
+
+int user_login()
+{
+    FILE *userfile = fopen(".\\temp\\user.bin", "wb");
+    if (userfile == NULL) {
+        return ERR_IO;
+    }
+    char output[WMS_INPUT_CAP];
+    switch (user) {
+    case USR_ADMIN:
+        user_encipher(output, "USR_ADMIN");
+        break;
+    case USR_KEEPER:
+        user_encipher(output, "USR_KEEPER");
+        break;
+    case USR_AUDITOR:
+        user_encipher(output, "USR_AUDITOR");
+        break;
+    case USR_GUEST:
+        user_encipher(output, "USR_GUEST");
+        break;
+    default:
+        break;
+    }
+    fwrite(output, sizeof(char), WMS_INPUT_CAP, userfile);
+    fclose(userfile);
+    return ERR_OK;
+}
+
+int user_check()
+{
+    FILE *userfile = fopen(".\\temp\\user.bin", "rb");
+    if (userfile == NULL) {
+        return ERR_IO;
+    }
+    char input[WMS_INPUT_CAP];
+    fgets(input, WMS_INPUT_CAP, userfile);
+    char password[WMS_INPUT_CAP];
+    user = USR_GUEST;
+    user_encipher(password, "USR_ADMIN");
+    if (str_cmp(password, input) == 0) {
+        user = USR_ADMIN;
+    }
+    user_encipher(password, "USR_KEEPER");
+    if (str_cmp(password, input) == 0) {
+        user = USR_KEEPER;
+    }
+    user_encipher(password, "USR_AUDITOR");
+    if (str_cmp(password, input) == 0) {
+        user = USR_AUDITOR;
+    }
+    user_encipher(password, "USR_GUEST");
+    if (str_cmp(password, input) == 0) {
+        user = USR_GUEST;
+    }
+    fclose(userfile);
+    return ERR_OK;
+}
+

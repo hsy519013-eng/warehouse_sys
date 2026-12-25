@@ -48,12 +48,13 @@ static void s_vision_system(void);
  * @return  0 正常结束
  * @note    只做初始化与分发，业务判断交给各 biz 模块；
  *          命令行参数全部交给 s_console_parse，支持 --test（当前为空操作）、--version、
- *          --help、--visionable，以及 -wh、-bk 两组子命令。
+ *          --help、--visionable，以及 -wh、-bk、-u 三组子命令。
  */
 int main(int argc, char *argv[])
 {
     log_init("./warehouse_sys.log");
     log_save(__func__, __LINE__, ERR_OK, "程序启动");
+    user_check();
     s_console_parse(argc, argv);
     log_close();
 }
@@ -63,10 +64,11 @@ int main(int argc, char *argv[])
  * @param[in]  argc  命令行参数个数
  * @param[in]  argv  命令行参数数组，argv[0] 为程序名，argv[1] 起为实际参数
  * @return  无；命令执行结果直接打印到控制台，参数缺失或非法时打印对应提示后返回
- * @note    参数解析、提示文案与调用编排都在本函数，数据读写委托给 wh_*、bak_*；
- *          --test 为空分支（占位）；-wh 支持 --help 与 --list/--add/--remove/--change，
- *          -bk 支持 --help 与 --list/--save/--remove/--load；缺参打印"缺少参数"，
- *          参数非法打印"参数错误"，两者分开提示。
+ * @note    参数解析、提示文案与调用编排都在本函数，数据读写委托给 wh_*、bak_*、
+ *          user_*；--test 为空分支（占位）；-wh 支持 --help 与 --list/--add/--remove/--change，
+ *          -bk 支持 --help 与 --list/--save/--remove/--load；-u 支持 --help 与
+ *          --setadmin/--setkeeper/--setauditor/--setguest/--getkeeper/--getauditor/--status；
+ *          缺参打印"缺少参数"，参数非法打印"参数错误"，两者分开提示。
  */
 void s_console_parse(int argc, char *argv[])
 {
@@ -74,7 +76,11 @@ void s_console_parse(int argc, char *argv[])
         printf("缺少参数, 输入--help查看帮助文档\n");
     } else if (argc == 2 && str_cmp(argv[1], "--test") == 0) {
         user = USR_ADMIN;
-        s_vision_system();
+        // s_vision_system();
+        printf("%d\n", user_login());
+        user = USR_GUEST;
+        printf("%d\n", user_check());
+        printf("%d\n", user);
         system("pause");
     } else if (argc == 2 && str_cmp(argv[1], "--version") == 0) {
         printf("版本号: 1.0.0\n");
@@ -84,6 +90,7 @@ void s_console_parse(int argc, char *argv[])
         printf("--visionable            显示可视化界面\n");
         printf("-wh                     仓库信息管理\n");
         printf("-bk                     仓库备份管理\n");
+        printf("-u                      用户权限管理\n");
     } else if (argc == 2 && str_cmp(argv[1], "--visionable") == 0) {
         s_vision_system();
     } else if (str_cmp(argv[1], "-wh") == 0) {
@@ -298,6 +305,114 @@ void s_console_parse(int argc, char *argv[])
                 } else {
                     printf("备份恢复失败\n");
                 }
+            }
+        } else {
+            printf("参数错误\n");
+        }
+    } else if (str_cmp(argv[1], "-u") == 0) {
+        if (argc == 2) {
+            printf("缺少参数, 输入--help查看帮助文档\n");
+        } else if (str_cmp(argv[2], "--help") == 0) {
+            if (argc != 3) {
+                printf("参数错误\n");
+            } else {
+                printf("--setadmin [密码]               设置为管理员\n");
+                printf("--setkeeper [密码]              设置为仓库管理员\n");
+                printf("--setauditor [密码]             设置为审核员\n");
+                printf("--setguest [密码]               设置为访客\n");
+                printf("--getkeeper [姓名] [仓库编号]   查看仓库管理员密码\n");
+                printf("--getauditor [姓名]             查看审核员密码\n");
+                printf("--status                        查看当前身份\n");
+            }
+        } else if (str_cmp(argv[2], "--status") == 0) {
+            if (argc != 3) {
+                printf("参数错误\n");
+            } else {
+                switch (user) {
+                case USR_ADMIN:
+                    printf("当前身份: 管理员\n");
+                    break;
+                case USR_KEEPER:
+                    printf("当前身份: 仓库管理员\n");
+                    break;
+                case USR_AUDITOR:
+                    printf("当前身份: 审核员\n");
+                    break;
+                case USR_GUEST:
+                    printf("当前身份: 访客\n");
+                    break;
+                default:
+                    printf("当前身份: 访客\n");
+                    break;
+                }
+            }
+        } else if (str_cmp(argv[2], "--setadmin") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[密码]\n");
+            } else {
+                char real_password[WMS_PASSWORD_LEN];
+                user_encipher(real_password, "我要申请管理员进行登入,请给我adminkey");
+                if (str_cmp(argv[3], real_password) == 0) {
+                    user = USR_ADMIN;
+                    user_login();
+                    printf("设定为管理员成功!\n");
+                } else {
+                    printf("密码错误\n");
+                }
+            }
+        } else if (str_cmp(argv[2], "--setkeeper") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[密码]\n");
+            } else if (str_len(argv[3]) <= 0) {
+                printf("密码错误\n");
+            } else {
+                user = USR_KEEPER;
+                user_login();
+                printf("设定为仓库管理员成功!\n");
+            }
+        } else if (str_cmp(argv[2], "--setauditor") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[密码]\n");
+            } else if (str_len(argv[3]) <= 0) {
+                printf("密码错误\n");
+            } else {
+                user = USR_AUDITOR;
+                user_login();
+                printf("设定为审核员成功!\n");
+            }
+        } else if (str_cmp(argv[2], "--setguest") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[密码]\n");
+            } else {
+                user = USR_GUEST;
+                user_login();
+                printf("设定为访客成功!\n");
+            }
+        } else if (str_cmp(argv[2], "--getkeeper") == 0) {
+            if (argc < 5) {
+                printf("缺少参数\n");
+                printf("[姓名] [仓库编号]\n");
+            } else {
+                char plaintext[WMS_INPUT_CAP];
+                char real_password[WMS_INPUT_CAP];
+                str_format(plaintext, WMS_INPUT_CAP, "申请仓库管理员进行登入,%s,%s", argv[3], argv[4]);
+                user_encipher(real_password, plaintext);
+                printf("密码为:\n%s\n", real_password);
+            }
+        } else if (str_cmp(argv[2], "--getauditor") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[姓名]\n");
+            } else {
+                char plaintext[WMS_INPUT_CAP];
+                char real_password[WMS_INPUT_CAP];
+                str_format(plaintext, WMS_INPUT_CAP, "申请审核员进行登入,%s", argv[3]);
+                user_encipher(real_password, plaintext);
+                printf("密码为:\n%s\n", real_password);
             }
         } else {
             printf("参数错误\n");
@@ -750,6 +865,7 @@ void s_vision_system(void)
                     printf("已经是访客\n\n");
                 } else {
                     user = USR_GUEST;
+                    user_login();
                     printf("设定为访客成功\n\n");
                 }
                 system("pause");
@@ -768,6 +884,7 @@ void s_vision_system(void)
                     printf("%s\n", password);
                     if (str_cmp(input, password) == 0) {
                         user = USR_ADMIN;
+                        user_login();
                         printf("设定为管理员成功\n\n");
                     } else {
                         printf("密码错误\n\n");
@@ -792,6 +909,7 @@ void s_vision_system(void)
                     char real_password[WMS_PASSWORD_LEN];
                     user_encipher(real_password, input);
                     if (str_cmp(password, real_password) == 0) {
+                        user_login();
                         user = USR_KEEPER;
                         printf("设定为仓库管理员成功\n\n");
                     } else {
@@ -815,6 +933,7 @@ void s_vision_system(void)
                     char real_password[WMS_PASSWORD_LEN];
                     user_encipher(real_password, input);
                     if (str_cmp(password, real_password) == 0) {
+                        user_login();
                         user = USR_AUDITOR;
                         printf("设定为审核员成功\n\n");
                     } else {
