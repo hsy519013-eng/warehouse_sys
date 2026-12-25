@@ -43,4 +43,31 @@
 // 快捷操作类宏
 #define WMS_BACK "<-"
 
+// 权限管理类宏
+#define WMS_ONLY_ADMIN \
+if (user != USR_ADMIN) {\
+    return ERR_BAD_STATE;\
+}
+#define WMS_ONLY_KEEPER \
+if (user != USR_KEEPER) {\
+    return ERR_BAD_STATE;\
+}
+#define WMS_ONLY_AUDITOR \
+if (user != USR_AUDITOR) {\
+    return ERR_BAD_STATE;\
+}
+#define WMS_ADMIN_AND_KEEPER \
+if (user != USR_ADMIN && user != USR_KEEPER) {\
+    return ERR_BAD_STATE;\
+}
+#define WMS_ADMIN_AND_AUDITOR \
+if (user != USR_ADMIN && user != USR_AUDITOR) {\
+    return ERR_BAD_STATE;\
+}
+#define WMS_ADMIN_AND_KEEPER_AND_AUDITOR \
+if (user == USR_GUEST) {\
+    return ERR_BAD_STATE;\
+}
+#define WMS_ALL_VISITOR 
+
 #endif /* WMS_CONFIG_H */

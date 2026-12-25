@@ -68,6 +68,8 @@ int main(int argc, char *argv[])
  *          user_*；--test 为空分支（占位）；-wh 支持 --help 与 --list/--add/--remove/--change，
  *          -bk 支持 --help 与 --list/--save/--remove/--load；-u 支持 --help 与
  *          --setadmin/--setkeeper/--setauditor/--setguest/--getkeeper/--getauditor/--status；
+ *          -wh、-bk 整组仅管理员可用，-u 的 --set* 与 --status 所有身份可用，
+ *          --getkeeper/--getauditor 仅管理员可用；无权限打印"权限不足"；
  *          缺参打印"缺少参数"，参数非法打印"参数错误"，两者分开提示。
  */
 void s_console_parse(int argc, char *argv[])
@@ -94,6 +96,10 @@ void s_console_parse(int argc, char *argv[])
     } else if (argc == 2 && str_cmp(argv[1], "--visionable") == 0) {
         s_vision_system();
     } else if (str_cmp(argv[1], "-wh") == 0) {
+        if (user != USR_ADMIN) {
+            printf("权限不足\n");
+            return;
+        }
         if (argc == 2) {
             printf("缺少参数, 输入--help查看帮助文档\n");
         } else if (str_cmp(argv[2], "--help") == 0) {
@@ -257,6 +263,10 @@ void s_console_parse(int argc, char *argv[])
             printf("参数错误\n");
         }
     } else if (str_cmp(argv[1], "-bk") == 0) {
+        if (user != USR_ADMIN) {
+            printf("权限不足\n");
+            return;
+        }
         if (argc == 2) {
             printf("缺少参数, 输入--help查看帮助文档\n");
         } else if (str_cmp(argv[2], "--help") == 0) {
@@ -393,6 +403,10 @@ void s_console_parse(int argc, char *argv[])
                 printf("设定为访客成功!\n");
             }
         } else if (str_cmp(argv[2], "--getkeeper") == 0) {
+            if (user != USR_ADMIN) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc < 5) {
                 printf("缺少参数\n");
                 printf("[姓名] [仓库编号]\n");
@@ -404,6 +418,10 @@ void s_console_parse(int argc, char *argv[])
                 printf("密码为:\n%s\n", real_password);
             }
         } else if (str_cmp(argv[2], "--getauditor") == 0) {
+            if (user != USR_ADMIN) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc < 4) {
                 printf("缺少参数\n");
                 printf("[姓名]\n");
@@ -454,7 +472,9 @@ if (str_cmp(break_flag, input) == 0) {\
  * @return  无；主菜单选择 0 时调用 exit(0) 结束进程
  * @note    按当前页面 current_page 区分主菜单与 9 个业务页面；仓库信息页已接入
  *          查/搜/增/改/删/设定当前仓库，数据备份页已接入列表/恢复/保存/删除，
- *          其余业务页目前只打印菜单并校验序号，各序号分支为空。
+ *          其余业务页目前只打印菜单并校验序号，各序号分支为空；主菜单选 1（仓库信息）
+ *          或 8（数据备份）时仅管理员可进入，用户页选 5、6（查看仓库管理员/审核员密码）
+ *          时也仅管理员可执行，其他身份打印"权限不足"后回到当前页面。
  */
 void s_vision_system(void)
 {
@@ -473,6 +493,11 @@ void s_vision_system(void)
                     s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
+            }
+            if ((code == 1 || code == 8) && user != USR_ADMIN) {
+                printf("权限不足\n");
+                system("pause");
+                continue;
             }
             switch (code) {
             case 0:
@@ -541,7 +566,7 @@ void s_vision_system(void)
             case 3:
                 system("cls");
                 printf("输入 <- 返回\n\n");
-                VISION_INPUT(input,WMS_BACK,"请输入仓库编号:");
+                VISION_INPUT(input,WMS_BACK,"请输入仓库编号:")
                 while (1) {
                     if (wh_search_code(input) != -1) {
                         s_vision_input(input, WMS_INPUT_CAP, "编号重复, 请重新输入仓库编号:");
@@ -551,11 +576,11 @@ void s_vision_system(void)
                         break;
                     }
                 }
-                VISION_INPUT(input,WMS_BACK,"请输入仓库名称:");
+                VISION_INPUT(input,WMS_BACK,"请输入仓库名称:")
                 str_copy(warehouse.name, input, 0, -1);
-                VISION_INPUT(input,WMS_BACK,"请输入仓库位置:");
+                VISION_INPUT(input,WMS_BACK,"请输入仓库位置:")
                 str_copy(warehouse.location, input, 0, -1);
-                VISION_INPUT(input,WMS_BACK,"请输入仓库面积:");
+                VISION_INPUT(input,WMS_BACK,"请输入仓库面积:")
                 while (1) {
                     if (!num_is_int(input)) {
                         s_vision_input(input, WMS_INPUT_CAP, "面积应该输入整数, 单位为平方米, 请重新输入仓库编号:");
@@ -565,7 +590,7 @@ void s_vision_system(void)
                         break;
                     }
                 }
-                VISION_INPUT(input,WMS_BACK,"请输入仓库管理员:");
+                VISION_INPUT(input,WMS_BACK,"请输入仓库管理员:")
                 str_copy(warehouse.manager, input, 0, -1);
                 wh_add(&warehouse);
                 printf("录入完毕!\n");
@@ -577,7 +602,7 @@ void s_vision_system(void)
             case 4:
                 system("cls");
                 printf("输入 <- 返回\n\n");
-                VISION_INPUT(input,WMS_BACK,"请输入仓库编号:");
+                VISION_INPUT(input,WMS_BACK,"请输入仓库编号:")
                 while (1) {
                     if (wh_search_code(input) == -1) {
                         printf("无此编号, 含此关键字有:\n\n");
@@ -593,11 +618,11 @@ void s_vision_system(void)
                         break;
                     }
                 }
-                VISION_INPUT(input,WMS_BACK,"请输入仓库名称:");
+                VISION_INPUT(input,WMS_BACK,"请输入仓库名称:")
                 str_copy(warehouse.name, input, 0, -1);
-                VISION_INPUT(input,WMS_BACK,"请输入仓库位置:");
+                VISION_INPUT(input,WMS_BACK,"请输入仓库位置:")
                 str_copy(warehouse.location, input, 0, -1);
-                VISION_INPUT(input,WMS_BACK,"请输入仓库面积:");
+                VISION_INPUT(input,WMS_BACK,"请输入仓库面积:")
                 while (1) {
                     if (!num_is_int(input)) {
                         s_vision_input(input, WMS_INPUT_CAP, "面积应该输入整数, 单位为平方米, 请重新输入仓库编号:");
@@ -607,7 +632,7 @@ void s_vision_system(void)
                         break;
                     }
                 }
-                VISION_INPUT(input,WMS_BACK,"请输入仓库管理员:");
+                VISION_INPUT(input,WMS_BACK,"请输入仓库管理员:")
                 str_copy(warehouse.manager, input, 0, -1);
                 wh_update(wh_search_code(warehouse.code), &warehouse);
                 printf("更改完毕!\n");
@@ -855,6 +880,11 @@ void s_vision_system(void)
                     continue;
                 }
             }
+            if ((code == 5 || code == 6) && user != USR_ADMIN) {
+                printf("权限不足\n");
+                system("pause");
+                continue;
+            }
             switch (code) {
             case 0:
                 current_page = MAINPAGE;
@@ -877,7 +907,7 @@ void s_vision_system(void)
                 } else {
                     system("cls");
                     printf("输入 <- 返回\n\n");
-                    VISION_INPUT(input, WMS_BACK, "\n输入管理员密码:");
+                    VISION_INPUT(input, WMS_BACK, "\n输入管理员密码:")
                     char password[WMS_PASSWORD_LEN];
                     user_encipher(password, "我要申请管理员进行登入,请给我adminkey");
                     // e_aia=MVnHud#Ef!^^ab:`eY+hn#gTRpjirt;
@@ -902,9 +932,9 @@ void s_vision_system(void)
                     char name[WMS_NAME_LEN];
                     char warehouse_code[WMS_CODE_LEN];
                     char password[WMS_PASSWORD_LEN];
-                    VISION_INPUT(name, WMS_BACK, "\n输入仓库管理员姓名:");
-                    VISION_INPUT(warehouse_code, WMS_BACK, "\n输入仓库编号:");
-                    VISION_INPUT(password, WMS_BACK, "\n输入仓库管理员密码:");
+                    VISION_INPUT(name, WMS_BACK, "\n输入仓库管理员姓名:")
+                    VISION_INPUT(warehouse_code, WMS_BACK, "\n输入仓库编号:")
+                    VISION_INPUT(password, WMS_BACK, "\n输入仓库管理员密码:")
                     str_format(input, WMS_INPUT_CAP, "申请仓库管理员进行登入,%s,%s", name, warehouse_code);
                     char real_password[WMS_PASSWORD_LEN];
                     user_encipher(real_password, input);
@@ -927,8 +957,8 @@ void s_vision_system(void)
                     printf("输入 <- 返回\n\n");
                     char name[WMS_NAME_LEN];
                     char password[WMS_PASSWORD_LEN];
-                    VISION_INPUT(name, WMS_BACK, "\n输入审核员姓名:");
-                    VISION_INPUT(password, WMS_BACK, "\n输入审核员密码:");
+                    VISION_INPUT(name, WMS_BACK, "\n输入审核员姓名:")
+                    VISION_INPUT(password, WMS_BACK, "\n输入审核员密码:")
                     str_format(input, WMS_INPUT_CAP, "申请审核员进行登入,%s", name);
                     char real_password[WMS_PASSWORD_LEN];
                     user_encipher(real_password, input);
@@ -948,8 +978,8 @@ void s_vision_system(void)
                     printf("输入 <- 返回\n\n");
                     char name[WMS_NAME_LEN];
                     char warehouse_code[WMS_CODE_LEN];
-                    VISION_INPUT(name, WMS_BACK, "\n输入仓库管理员姓名:");
-                    VISION_INPUT(warehouse_code, WMS_BACK, "\n输入仓库编号:");
+                    VISION_INPUT(name, WMS_BACK, "\n输入仓库管理员姓名:")
+                    VISION_INPUT(warehouse_code, WMS_BACK, "\n输入仓库编号:")
                     str_format(input, WMS_INPUT_CAP, "申请仓库管理员进行登入,%s,%s", name, warehouse_code);
                     char real_password[WMS_PASSWORD_LEN];
                     user_encipher(real_password, input);
@@ -962,7 +992,7 @@ void s_vision_system(void)
                     system("cls");
                     printf("输入 <- 返回\n\n");
                     char name[WMS_NAME_LEN];
-                    VISION_INPUT(name, WMS_BACK, "\n输入审核员姓名:");
+                    VISION_INPUT(name, WMS_BACK, "\n输入审核员姓名:")
                     str_format(input, WMS_INPUT_CAP, "申请审核员进行登入,%s", name);
                     char real_password[WMS_PASSWORD_LEN];
                     user_encipher(real_password, input);
@@ -1000,7 +1030,7 @@ void s_vision_system(void)
                 system("cls");
                 printf("输入 <- 返回\n\n");
                 bak_list();
-                VISION_INPUT(input, WMS_BACK, "\n请完整复制备份文件名:");
+                VISION_INPUT(input, WMS_BACK, "\n请完整复制备份文件名:")
                 if (bak_load(input) == ERR_OK) {
                     system("cls");
                     printf("恢复到时间%s成功\n", input);
@@ -1020,7 +1050,7 @@ void s_vision_system(void)
                 system("cls");
                 printf("输入 <- 返回\n\n");
                 bak_list();
-                VISION_INPUT(input, WMS_BACK, "\n请完整复制备份文件名:");
+                VISION_INPUT(input, WMS_BACK, "\n请完整复制备份文件名:")
                 if (bak_remove(input) == ERR_OK) {
                     system("cls");
                     printf("删除成功\n");

@@ -17,6 +17,7 @@
 #include "../common/config.h"
 #include "../common/table.h"
 #include "../common/str.h"
+#include "user.h"
 
 /**
  * @brief  把一条仓库记录格式化成一行 CSV 文本（末尾带 '\n'）。
@@ -27,6 +28,7 @@
  */
 int wh_format(char *dest, Warehouse *warehouse)
 {
+    WMS_ALL_VISITOR
     if (dest == NULL || warehouse == NULL) {
         return ERR_NULL_PTR;
     }
@@ -46,6 +48,7 @@ int wh_format(char *dest, Warehouse *warehouse)
  */
 int wh_add(Warehouse *warehouse)
 {
+    WMS_ONLY_ADMIN
     if (warehouse == NULL) {
         return ERR_NULL_PTR;
     }
@@ -76,6 +79,7 @@ int wh_add(Warehouse *warehouse)
  */
 int wh_remove(int row)
 {
+    WMS_ONLY_ADMIN
     Table *table = (Table*)malloc(sizeof(Table));
     if (table == NULL) {
         return ERR_NO_MEM;
@@ -105,6 +109,7 @@ int wh_remove(int row)
  */
 int wh_update(int row, Warehouse *warehouse)
 {
+    WMS_ONLY_ADMIN
     Table *table = (Table*)malloc(sizeof(Table));
     if (table == NULL) {
         return ERR_NO_MEM;
@@ -134,6 +139,7 @@ int wh_update(int row, Warehouse *warehouse)
  */
 int wh_list(void)
 {
+    WMS_ONLY_ADMIN
     Table *table = (Table*)malloc(sizeof(Table));
     if (table == NULL) {
         return ERR_NO_MEM;
@@ -158,6 +164,7 @@ int wh_list(void)
  */
 int wh_search(const char *keywords)
 {
+    WMS_ONLY_ADMIN
     if (keywords == NULL) {
         return ERR_NULL_PTR;
     }
@@ -183,6 +190,7 @@ int wh_search(const char *keywords)
  */
 int wh_find(int row)
 {
+    WMS_ONLY_ADMIN
     Table *table = (Table*)malloc(sizeof(Table));
     if (table == NULL) {
         return ERR_NO_MEM;
@@ -208,6 +216,7 @@ int wh_find(int row)
  */
 int wh_search_code(const char *code)
 {
+    WMS_ONLY_ADMIN
     if (code == NULL) {
         return ERR_NULL_PTR;
     }

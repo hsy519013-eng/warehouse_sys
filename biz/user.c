@@ -11,12 +11,14 @@
 #include <stdio.h>
 #include "../common/str.h"
 #include "../common/error_code.h"
+#include "../common/config.h"
 
 enum USER user = USR_GUEST;
 static char password_exchange[84] = "ZaY&*i=z.<IK0eEgGH^Pnx)3Scv-wb:R@f1jk7+$X>LO;BrtN#(J!6UmW5~yu2D4h9TpoCs`QlA,F_8VdMq";
 
 int user_encipher(char *ciphertext, const char *plaintext)
 {
+    WMS_ALL_VISITOR
     if (ciphertext == NULL || plaintext == NULL) {
         return ERR_NULL_PTR;
     }
@@ -30,6 +32,7 @@ int user_encipher(char *ciphertext, const char *plaintext)
 
 int user_login()
 {
+    WMS_ALL_VISITOR
     FILE *userfile = fopen(".\\temp\\user.bin", "wb");
     if (userfile == NULL) {
         return ERR_IO;
@@ -58,6 +61,7 @@ int user_login()
 
 int user_check()
 {
+    WMS_ALL_VISITOR
     FILE *userfile = fopen(".\\temp\\user.bin", "rb");
     if (userfile == NULL) {
         return ERR_IO;
