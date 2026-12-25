@@ -1,7 +1,7 @@
 /**
  * @file    user.h
  * @brief   用户与角色权限（需求 G-1）：账号维护、角色划分、权限判定。
- * @author  [姓名]
+ * @author  黄硕
  * @date    2026-12-04
  * @version 1.0.0
  * @note    本模块从原 sysconf 中独立出来。原因：需求 G 明确把「用户管理」列为第 1 项，
@@ -43,10 +43,14 @@
  */
 
 enum USER {
-    USR_VISITOR = 500,
+    USR_GUEST = 500,
     USR_ADMIN,
     USR_KEEPER,
     USR_AUDITOR
 };
+
+extern enum USER user;
+
+int user_encipher(char *ciphertext, const char *plaintext);
 
 #endif /* WMS_USER_H */

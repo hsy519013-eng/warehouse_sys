@@ -73,6 +73,7 @@ void s_console_parse(int argc, char *argv[])
     if (argc == 1) {
         printf("缺少参数, 输入--help查看帮助文档\n");
     } else if (argc == 2 && str_cmp(argv[1], "--test") == 0) {
+        user = USR_ADMIN;
         s_vision_system();
         system("pause");
     } else if (argc == 2 && str_cmp(argv[1], "--version") == 0) {
@@ -328,7 +329,7 @@ void s_vision_input(char *input, int size, const char *prompt)
 // main函数中
 // 如果执行break一定能跳出这一个功能并进入功能选择阶段
 #define VISION_INPUT(input,break_flag,prompt) \
-s_vision_input(input, WMS_INPUT_CAP, prompt);\
+s_vision_input(input, sizeof(input), prompt);\
 if (str_cmp(break_flag, input) == 0) {\
     break;\
 }
@@ -732,7 +733,7 @@ void s_vision_system(void)
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
-                if (rc == ERR_OK && code >= 0 && code <= 9) {
+                if (rc == ERR_OK && code >= 0 && code <= 6) {
                     break;
                 } else {
                     s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
@@ -744,13 +745,112 @@ void s_vision_system(void)
                 current_page = MAINPAGE;
                 break;
             case 1:
+                system("cls");
+                if (user == USR_GUEST) {
+                    printf("已经是访客\n\n");
+                } else {
+                    user = USR_GUEST;
+                    printf("设定为访客成功\n\n");
+                }
+                system("pause");
                 break;
             case 2:
+                system("cls");
+                if (user == USR_ADMIN) {
+                    printf("已经是管理员\n\n");
+                } else {
+                    system("cls");
+                    printf("输入 <- 返回\n\n");
+                    VISION_INPUT(input, WMS_BACK, "\n输入管理员密码:");
+                    char password[WMS_PASSWORD_LEN];
+                    user_encipher(password, "我要申请管理员进行登入,请给我adminkey");
+                    // e_aia=MVnHud#Ef!^^ab:`eY+hn#gTRpjirt;
+                    printf("%s\n", password);
+                    if (str_cmp(input, password) == 0) {
+                        user = USR_ADMIN;
+                        printf("设定为管理员成功\n\n");
+                    } else {
+                        printf("密码错误\n\n");
+                    }
+                }
+                system("pause");
                 break;
             case 3:
+                system("cls");
+                if (user == USR_KEEPER) {
+                    printf("已经是仓库管理员\n\n");
+                } else {
+                    system("cls");
+                    printf("输入 <- 返回\n\n");
+                    char name[WMS_NAME_LEN];
+                    char warehouse_code[WMS_CODE_LEN];
+                    char password[WMS_PASSWORD_LEN];
+                    VISION_INPUT(name, WMS_BACK, "\n输入仓库管理员姓名:");
+                    VISION_INPUT(warehouse_code, WMS_BACK, "\n输入仓库编号:");
+                    VISION_INPUT(password, WMS_BACK, "\n输入仓库管理员密码:");
+                    str_format(input, WMS_INPUT_CAP, "申请仓库管理员进行登入,%s,%s", name, warehouse_code);
+                    char real_password[WMS_PASSWORD_LEN];
+                    user_encipher(real_password, input);
+                    if (str_cmp(password, real_password) == 0) {
+                        user = USR_KEEPER;
+                        printf("设定为仓库管理员成功\n\n");
+                    } else {
+                        printf("密码错误\n\n");
+                    }
+                }
+                system("pause");
                 break;
             case 4:
+                system("cls");
+                if (user == USR_AUDITOR) {
+                    printf("已经是审核员\n\n");
+                } else {
+                    system("cls");
+                    printf("输入 <- 返回\n\n");
+                    char name[WMS_NAME_LEN];
+                    char password[WMS_PASSWORD_LEN];
+                    VISION_INPUT(name, WMS_BACK, "\n输入审核员姓名:");
+                    VISION_INPUT(password, WMS_BACK, "\n输入审核员密码:");
+                    str_format(input, WMS_INPUT_CAP, "申请审核员进行登入,%s", name);
+                    char real_password[WMS_PASSWORD_LEN];
+                    user_encipher(real_password, input);
+                    if (str_cmp(password, real_password) == 0) {
+                        user = USR_AUDITOR;
+                        printf("设定为审核员成功\n\n");
+                    } else {
+                        printf("密码错误\n\n");
+                    }
+                }
+                system("pause");
                 break;
+            case 5:
+                { // 用代码块避免重定义问题
+                    system("cls");
+                    printf("输入 <- 返回\n\n");
+                    char name[WMS_NAME_LEN];
+                    char warehouse_code[WMS_CODE_LEN];
+                    VISION_INPUT(name, WMS_BACK, "\n输入仓库管理员姓名:");
+                    VISION_INPUT(warehouse_code, WMS_BACK, "\n输入仓库编号:");
+                    str_format(input, WMS_INPUT_CAP, "申请仓库管理员进行登入,%s,%s", name, warehouse_code);
+                    char real_password[WMS_PASSWORD_LEN];
+                    user_encipher(real_password, input);
+                    printf("密码为:\n%s\n\n", real_password);
+                    system("pause");
+                    break;
+                }
+            case 6:
+                {
+                    system("cls");
+                    printf("输入 <- 返回\n\n");
+                    char name[WMS_NAME_LEN];
+                    VISION_INPUT(name, WMS_BACK, "\n输入审核员姓名:");
+                    str_format(input, WMS_INPUT_CAP, "申请审核员进行登入,%s", name);
+                    char real_password[WMS_PASSWORD_LEN];
+                    user_encipher(real_password, input);
+                    printf("密码为:\n%s\n\n", real_password);
+                    system("pause");
+                    break;
+                }
             default:
                 break;
             }

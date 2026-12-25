@@ -38,6 +38,7 @@
 #define WMS_MAX_LINES 512
 #define WMS_TABLE_WIDTH 20
 #define WMS_TABLE_WIDTH_FORMAT "20"
+#define WMS_PASSWORD_LEN 128
 
 // ¿ì½Ý²Ù×÷Ààºê
 #define WMS_BACK "<-"
