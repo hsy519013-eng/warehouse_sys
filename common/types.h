@@ -48,6 +48,8 @@ typedef struct StockItem {
     char name[WMS_NAME_LEN];
     char specification[WMS_NAME_LEN];
     int quantity;
+    int low_limit;
+    int high_limit;
     int purchase_price;
     int selling_price;
     char warehouse_code[WMS_CODE_LEN];
