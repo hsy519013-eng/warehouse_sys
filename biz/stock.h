@@ -23,6 +23,9 @@
 #include <stddef.h>
 #include "../common/types.h"
 
+extern int stock_low_limit;
+extern int stock_high_limit;
+
 // 任务：编写并测试这些函数
 
 /*

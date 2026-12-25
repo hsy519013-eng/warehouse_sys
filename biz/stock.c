@@ -15,6 +15,9 @@
 #include "../common/log.h"
 #include "../common/table.h"
 
+int stock_low_limit;
+int stock_high_limit;
+
 // 下面写函数定义
 // 尽量用已有的函数
 // 写法和warehouse.c类似,可做参考
