@@ -52,6 +52,7 @@ typedef struct StockItem {
     int selling_price;
     char warehouse_code[WMS_CODE_LEN];
     char location[WMS_NAME_LEN];
+    int is_shelved;
 } StockItem;
 
 typedef struct Goods {
