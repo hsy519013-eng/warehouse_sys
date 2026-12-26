@@ -7,6 +7,7 @@
  */
 
 #include "table.h"
+#include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -108,20 +109,23 @@ int table_parse_update_row(Table *table, const char *raw, int row)
 
 /**
  * @brief  按固定列宽打印表头一行，各列用 '|' 分隔。
- * @param[in]  table  待打印表头的表
+ * @param[in]  table      待打印表头的表
+ * @param[in]  table_width  每列显示宽度（字符数）
  * @return  ERR_OK 已打印；ERR_NO_MEM 临时缓冲分配失败
- * @note    超过 WMS_TABLE_WIDTH 的列用 "..." 掩码截断，输出到标准输出。
+ * @note    超过 table_width 的列用 "..." 掩码截断，输出到标准输出。
  */
-int table_print_header(const Table *table)
+int table_print_header(const Table *table, int table_width)
 {
-    char *head_temp = (char*)malloc(sizeof(char) * WMS_TABLE_LEN + 1);
+    char *head_temp = (char*)malloc(sizeof(char) * WMS_TABLE_WIDTH + 1);
     if (head_temp == NULL) {
         return ERR_NO_MEM;
     }
     for (int i = 0; i < table->column; i++) {
         str_copy(head_temp, table->th[i], 0, -1);
-        str_mask(head_temp, WMS_TABLE_WIDTH, "...");
-        printf("%-"WMS_TABLE_WIDTH_FORMAT"s|", head_temp);
+        str_mask(head_temp, table_width, "...");
+        char format_str[16];
+        str_format(format_str, sizeof(format_str), "%%-%ds|", table_width);
+        printf(format_str, head_temp);
     }
     printf("\n");
     free(head_temp);
@@ -131,21 +135,24 @@ int table_print_header(const Table *table)
 
 /**
  * @brief  按固定列宽打印指定数据行，各列用 '|' 分隔。
- * @param[in]  table  目标表
- * @param[in]  row    数据行下标（0 起）
+ * @param[in]  table      目标表
+ * @param[in]  row        数据行下标（0 起）
+ * @param[in]  table_width  每列显示宽度（字符数）
  * @return  ERR_OK 已打印；ERR_NO_MEM 临时缓冲分配失败
- * @note    超过 WMS_TABLE_WIDTH 的列用 "..." 掩码截断，输出到标准输出。
+ * @note    超过 table_width 的列用 "..." 掩码截断，输出到标准输出。
  */
-int table_print_row(const Table *table, int row)
+int table_print_row(const Table *table, int row, int table_width)
 {
-    char *data_temp = (char*)malloc(sizeof(char) * WMS_TABLE_LEN + 1);
+    char *data_temp = (char*)malloc(sizeof(char) * WMS_TABLE_WIDTH + 1);
     if (data_temp == NULL) {
         return ERR_NO_MEM;
     }
     for (int i = 0; i < table->column; i++) {
         str_copy(data_temp, table->td[row][i], 0, -1);
-        str_mask(data_temp, WMS_TABLE_WIDTH, "...");
-        printf("%-"WMS_TABLE_WIDTH_FORMAT"s|", data_temp);
+        str_mask(data_temp, table_width, "...");
+        char format_str[16];
+        str_format(format_str, sizeof(format_str), "%%-%ds|", table_width);
+        printf(format_str, data_temp);
     }
     printf("\n");
     free(data_temp);
@@ -155,17 +162,18 @@ int table_print_row(const Table *table, int row)
 
 /**
  * @brief  打印一条与表格等宽的 '-' 分隔线。
- * @param[in]  table  用于计算列数的表
+ * @param[in]  table      用于计算列数的表
+ * @param[in]  table_width  每列显示宽度（字符数）
  * @return  ERR_OK 已打印；ERR_NO_MEM 临时缓冲分配失败
- * @note    分隔线长度按 (WMS_TABLE_WIDTH + 1) * 列数 计算。
+ * @note    分隔线长度按 (table_width + 1) * 列数 计算。
  */
-int table_print_splitline(const Table *table)
+int table_print_splitline(const Table *table, int table_width)
 {
     char *splitline = (char*)malloc(sizeof(char) * table->column * (WMS_TABLE_WIDTH + 1) + 1);
     if (splitline == NULL) {
         return ERR_NO_MEM;
     }
-    str_repeat(splitline, "-", (WMS_TABLE_WIDTH + 1) * table->column);
+    str_repeat(splitline, "-", (table_width + 1) * table->column);
     printf("%s\n", splitline);
     free(splitline);
     splitline = NULL;
@@ -174,35 +182,37 @@ int table_print_splitline(const Table *table)
 
 /**
  * @brief  打印整张表：分隔线、表头、分隔线、全部数据行、分隔线。
- * @param[in]  table  待打印的表
+ * @param[in]  table      待打印的表
+ * @param[in]  table_width  每列显示宽度（字符数）
  * @return  ERR_OK 已打印；ERR_NO_MEM 临时缓冲分配失败
  * @note    只负责显示，不做筛选或排序；任一子打印步骤分配失败即提前返回。
  */
-int table_print_all(const Table *table)
+int table_print_all(const Table *table, int table_width)
 {
-    CHECK_MEM_ERR(table_print_splitline(table));
-    CHECK_MEM_ERR(table_print_header(table));
-    CHECK_MEM_ERR(table_print_splitline(table));
+    CHECK_MEM_ERR(table_print_splitline(table, table_width));
+    CHECK_MEM_ERR(table_print_header(table, table_width));
+    CHECK_MEM_ERR(table_print_splitline(table, table_width));
     for (int i = 0; i < table->data_row; i++) {
-        CHECK_MEM_ERR(table_print_row(table, i));
+        CHECK_MEM_ERR(table_print_row(table, i, table_width));
     }
-    CHECK_MEM_ERR(table_print_splitline(table));
+    CHECK_MEM_ERR(table_print_splitline(table, table_width));
     return ERR_OK;
 }
 
 /**
  * @brief  按关键字筛选并打印表：只输出任意一列包含关键字的数据行。
- * @param[in]  table     待筛选打印的表
- * @param[in]  keywords  关键字子串，不可为 NULL
+ * @param[in]  table      待筛选打印的表
+ * @param[in]  keywords   关键字子串，不可为 NULL
+ * @param[in]  table_width  每列显示宽度（字符数）
  * @return  ERR_OK 已打印；ERR_NO_MEM 临时缓冲分配失败
  * @note    逐格用 str_find 做子串匹配，命中即输出该行；表头与分隔线照常打印；
  *          任一子打印步骤分配失败即提前返回。
  */
-int table_print_all_by_keywords(const Table *table, const char *keywords)
+int table_print_all_by_keywords(const Table *table, const char *keywords, int table_width)
 {
-    CHECK_MEM_ERR(table_print_splitline(table));
-    CHECK_MEM_ERR(table_print_header(table));
-    CHECK_MEM_ERR(table_print_splitline(table));
+    CHECK_MEM_ERR(table_print_splitline(table, table_width));
+    CHECK_MEM_ERR(table_print_header(table, table_width));
+    CHECK_MEM_ERR(table_print_splitline(table, table_width));
     for (int i = 0; i < table->data_row; i++) {
         int is_sub = 0;
         for (int j = 0; j < table->column; j++) {
@@ -212,11 +222,132 @@ int table_print_all_by_keywords(const Table *table, const char *keywords)
             }
         }
         if (is_sub) {
-            CHECK_MEM_ERR(table_print_row(table, i));
+            CHECK_MEM_ERR(table_print_row(table, i, table_width));
         }
     }
-    CHECK_MEM_ERR(table_print_splitline(table));
+    CHECK_MEM_ERR(table_print_splitline(table, table_width));
     return ERR_OK;
+}
+
+/**
+ * @brief  打印表格中指定列的各列数据。
+ * @param[in]  table      待打印的表
+ * @param[in]  table_width  每列显示宽度（字符数）
+ * @param[in]  ...        要打印的列下标（0 起，int 类型），以 -1 结束
+ * @return  ERR_OK 已打印；ERR_NULL_PTR table 为空；ERR_INVALID_ARG 参数非法
+ *          （table_width <= 0、未给出列、列下标越界或超过 WMS_TABLE_CAP）；ERR_NO_MEM 分配失败
+ * @note    新建一张只含所选列的临时表，按列拷入表头与数据后交给 table_print_all 打印；
+ *          用法示例：table_print_cols(table, 15, 0, 3, -1);
+ */
+int table_print_cols(const Table *table, int table_width, ...)
+{
+    if (table == NULL) {
+        return ERR_NULL_PTR;
+    }
+    if (table_width <= 0) {
+        return ERR_INVALID_ARG;
+    }
+    int cols[WMS_TABLE_CAP];
+    int col_count = 0;
+    va_list args;
+    va_start(args, table_width);
+    while (1) {
+        int col = va_arg(args, int);
+        if (col == -1) {
+            break;
+        }
+        if (col < 0 || col >= table->column || col_count >= WMS_TABLE_CAP) {
+            va_end(args);
+            return ERR_INVALID_ARG;
+        }
+        cols[col_count++] = col;
+    }
+    va_end(args);
+    if (col_count <= 0) {
+        return ERR_INVALID_ARG;
+    }
+    Table *print_table = (Table*)malloc(sizeof(Table));
+    if (print_table == NULL) {
+        return ERR_NO_MEM;
+    }
+    print_table->column = col_count;
+    print_table->data_row = table->data_row;
+    for (int i = 0; i < col_count; i++) {
+        str_copy(print_table->th[i], table->th[cols[i]], 0, -1);
+    }
+    for (int r = 0; r < table->data_row; r++) {
+        for (int i = 0; i < col_count; i++) {
+            str_copy(print_table->td[r][i], table->td[r][cols[i]], 0, -1);
+        }
+    }
+    int rc = table_print_all(print_table, table_width);
+    free(print_table);
+    print_table = NULL;
+    return rc;
+}
+
+/**
+ * @brief  打印表格中指定列的各列数据，并在最前面加上从 1 开始的序号列。
+ * @param[in]  table      待打印的表
+ * @param[in]  table_width  每列显示宽度（字符数）
+ * @param[in]  ...        要打印的列下标（0 起，int 类型），以 -1 结束
+ * @return  ERR_OK 已打印；ERR_NULL_PTR table 为空；ERR_INVALID_ARG 参数非法
+ *          （table_width <= 0、未给出列、列下标越界或列数超过 WMS_TABLE_CAP 容纳范围）；
+ *          ERR_NO_MEM 分配失败
+ * @note    新建一张临时表，第 0 列为序号列（表头 "序号"，数据从 1 递增），其余列按所选列
+ *          拷入表头与数据，之后交给 table_print_all 打印；
+ *          用法示例：table_print_cols_with_index(table, 15, 0, 3, -1);
+ */
+int table_print_cols_with_index(const Table *table, int table_width, ...)
+{
+    if (table == NULL) {
+        return ERR_NULL_PTR;
+    }
+    if (table_width <= 0) {
+        return ERR_INVALID_ARG;
+    }
+    int cols[WMS_TABLE_CAP];
+    int col_count = 0;
+    va_list args;
+    va_start(args, table_width);
+    while (1) {
+        int col = va_arg(args, int);
+        if (col == -1) {
+            break;
+        }
+        if (col < 0 || col >= table->column || col_count >= WMS_TABLE_CAP) {
+            va_end(args);
+            return ERR_INVALID_ARG;
+        }
+        cols[col_count++] = col;
+    }
+    va_end(args);
+    if (col_count <= 0 || col_count >= WMS_TABLE_CAP) {
+        return ERR_INVALID_ARG;
+    }
+    int print_cols = col_count + 1;
+    Table *print_table = (Table*)malloc(sizeof(Table));
+    if (print_table == NULL) {
+        return ERR_NO_MEM;
+    }
+    print_table->column = print_cols;
+    print_table->data_row = table->data_row;
+    str_copy(print_table->th[0], "序号", 0, -1);
+    for (int i = 0; i < col_count; i++) {
+        str_copy(print_table->th[i + 1], table->th[cols[i]], 0, -1);
+    }
+    for (int r = 0; r < table->data_row; r++) {
+        char index_buf[16];
+        str_format(index_buf, sizeof(index_buf), "%d", r + 1);
+        str_copy(print_table->td[r][0], index_buf, 0, -1);
+        for (int i = 0; i < col_count; i++) {
+            str_copy(print_table->td[r][i + 1], table->td[r][cols[i]], 0, -1);
+        }
+    }
+    int rc = table_print_all(print_table, table_width);
+    free(print_table);
+    print_table = NULL;
+    return rc;
 }
 
 /**

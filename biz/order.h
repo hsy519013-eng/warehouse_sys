@@ -1,7 +1,7 @@
 /**
  * @file    order.h
  * @brief   订单管理（需求 C）：订单录入、查询、状态跟踪、审批。
- * @author  [姓名]
+ * @author  黄硕
  * @date    2026-12-04
  * @version 1.0.0
  * @note    前缀归属已定案：od_ = 订单（本模块），ob_ = 出库（outbound.h）。
@@ -43,5 +43,7 @@
  *   OD_COMMITTED  已过账
  *   OD_REJECTED   已驳回
  */
+
+int od_list(void);
 
 #endif /* WMS_ORDER_H */

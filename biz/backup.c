@@ -74,7 +74,7 @@ int bak_list(void)
         csv_free(&table);
         return rc;
     }
-    table_print_all(table);
+    table_print_all(table, 15);
     csv_free(&table);
     return ERR_OK;
 }

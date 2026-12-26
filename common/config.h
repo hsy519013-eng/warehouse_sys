@@ -19,6 +19,7 @@
 // 文件宏
 #define WMS_WHFILE_PATH "csv/warehouse.csv"
 #define WMS_SIFILE_PATH "csv/stockitem.csv"
+#define WMS_ODFILE_PATH "csv/order.csv"
 #define WMS_IBFILE_PATH "csv/inbound.csv"
 #define WMS_OBFILE_PATH "csv/outbound.csv"
 
@@ -36,8 +37,7 @@
 #define WMS_TABLE_CAP 32
 #define WMS_TABLE_LEN 32
 #define WMS_MAX_LINES 512
-#define WMS_TABLE_WIDTH 20
-#define WMS_TABLE_WIDTH_FORMAT "20"
+#define WMS_TABLE_WIDTH 32
 #define WMS_PASSWORD_LEN 128
 
 // 快捷操作类宏

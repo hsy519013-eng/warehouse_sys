@@ -17,11 +17,13 @@
 int table_parse_head(Table *table, const char *raw);
 int table_parse_row(Table *table, const char *raw);
 int table_parse_update_row(Table *table, const char *raw, int row);
-int table_print_header(const Table *table);
-int table_print_row(const Table *table, int row);
-int table_print_splitline(const Table *table);
-int table_print_all(const Table *table);
-int table_print_all_by_keywords(const Table *table, const char *keywords);
+int table_print_header(const Table *table, int table_width);
+int table_print_row(const Table *table, int row, int table_width);
+int table_print_splitline(const Table *table, int table_width);
+int table_print_all(const Table *table, int table_width);
+int table_print_all_by_keywords(const Table *table, const char *keywords, int table_width);
+int table_print_cols(const Table *table, int table_width, ...);
+int table_print_cols_with_index(const Table *table, int table_width, ...);
 int table_get_column_by_name(const Table *table, const char *column_name, int column_list[], int *rows);
 int table_get_column_by_index(const Table *table, int column_ind, int column_list[], int *rows);
 

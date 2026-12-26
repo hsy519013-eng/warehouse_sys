@@ -29,6 +29,11 @@ enum Page {
     NOTICEPAGE = 190
 };
 
+enum OrderType {
+    OD_INBOUND = 10,
+    OD_OUTBOUND
+};
+
 typedef struct Date {
     int year; 
     int month;
@@ -64,6 +69,17 @@ typedef struct Goods {
     int price;
 } Goods;
 
+typedef struct Order {
+    char code[WMS_CODE_LEN];
+    Date date;
+    char partner[WMS_NAME_LEN];
+    Goods goods;
+    char manager[WMS_NAME_LEN];
+    char warehouse_code[WMS_NAME_LEN];
+    int is_check;
+    enum OrderType order_type;
+} Order;
+
 typedef struct InboundNote {
     char code[WMS_CODE_LEN];
     Date date;
@@ -71,6 +87,7 @@ typedef struct InboundNote {
     Goods goods;
     char manager[WMS_NAME_LEN];
     char warehouse_code[WMS_NAME_LEN];
+    int is_check;
 } InboundNote;
 
 typedef struct OutboundNote {
@@ -81,6 +98,7 @@ typedef struct OutboundNote {
     char manager[WMS_NAME_LEN];
     char destination[WMS_NAME_LEN];
     char warehouse_code[WMS_NAME_LEN];
+    int is_check;
 } OutboundNote;
 
 typedef struct Table {

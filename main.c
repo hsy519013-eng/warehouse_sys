@@ -77,12 +77,10 @@ void s_console_parse(int argc, char *argv[])
     if (argc == 1) {
         printf("缺少参数, 输入--help查看帮助文档\n");
     } else if (argc == 2 && str_cmp(argv[1], "--test") == 0) {
-        user = USR_ADMIN;
-        // s_vision_system();
-        printf("%d\n", user_login());
-        user = USR_GUEST;
-        printf("%d\n", user_check());
-        printf("%d\n", user);
+        Table *table = (Table*)malloc(sizeof(Table));
+        csv_load(table, WMS_ODFILE_PATH);
+        table_print_cols_with_index(table, 13, 0, 1, 2, 3, 5, 7, -1);
+        csv_free(&table);
         system("pause");
     } else if (argc == 2 && str_cmp(argv[1], "--version") == 0) {
         printf("版本号: 1.0.0\n");

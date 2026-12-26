@@ -149,7 +149,7 @@ int wh_list(void)
         csv_free(&table);
         return rc;
     }
-    table_print_all(table);
+    table_print_all(table, 15);
     csv_free(&table);
     return ERR_OK;
 }
@@ -177,7 +177,7 @@ int wh_search(const char *keywords)
         csv_free(&table);
         return rc;
     }
-    table_print_all_by_keywords(table, keywords);
+    table_print_all_by_keywords(table, keywords, 15);
     csv_free(&table);
     return ERR_OK;
 }
