@@ -1,7 +1,7 @@
 /**
  * @file    inbound.c
  * @brief   入库管理的实现。标识符命名要求见 inbound.h 顶部注释块。
- * @author  [姓名]
+ * @author  赵敏
  * @date    2026-12-04
  * @version 1.0.0
  * @note    本文件包含 stock.h：入库过账要向库存写数，属规范（五）6 允许的

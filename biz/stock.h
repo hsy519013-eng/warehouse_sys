@@ -23,21 +23,48 @@
 #include <stddef.h>
 #include "../common/types.h"
 
-// 任务：编写并测试这些函数
+enum StockItemCol {
+    ST_CODE,
+    ST_NAME,
+    ST_SPECIFICATION,
+    ST_QUANTITY,
+    ST_LOW_LIMIT,
+    ST_HIGH_LIMIT,
+    ST_PURCHASE_PRICE,
+    ST_SELLING_PRICE,
+    ST_WAREHOUSE_CODE,
+    ST_LOCATION,
+    ST_IS_SHELVED
+};
+
+int st_format(char *dest, StockItem *stock);
+int st_add(StockItem *stock);
+int st_remove(int row);
+int st_update(int row, StockItem *stock);
+int st_update_shelved(int row, StockItem *stock);
+int st_list(void);
+int st_search(const char *keywords);
+int st_find(int row);
+int st_search_code(const char *code);
+int st_warn(void);
+int st_scan(const char *src_scan_csvfile, const char *dest_differ_csvfile);
+int st_adjust(const char *dest_differ_csvfile);
 
 /*
- * 待登记函数
- *   st_add             录入商品（编号、名称、规格、数量、进价、售价、库位）
- *   st_update          修改对应行的商品信息(不包括上架状态)
- *   st_update_shelved  改变一个对应行商品的上架状态
- *   st_remove          删除对应行的商品
- *   st_find            按对应行列出库存详细信息
- *   st_list            列出当前仓库的所有库存信息
- *   st_search          按关键字列出库存信息
- *   st_search_code     按商品编号查找对应行
- *   st_scan            实际数量与系统数量核对,产出差异,用户传入一个校验的csv,第一列为编号第二列为数量
- *   st_warn            扫描上下限预警
- *   st_adjust          用户传入一个校验的csv,第一列为编号第二列为数量,以此数据改变系统数量
- *   st_validate        入参校验：数量非负、价格非负、库位格式 */
+ * 待定义函数功能
+ *   st_format          将一条库存记录按 stockitem.csv 列顺序格式化为一行文本
+ *   st_add             录入一条商品记录并保存到 stockitem.csv
+ *   st_remove          按数据行下标删除一条商品记录
+ *   st_update          按数据行下标修改商品信息（不含上架状态 is_shelved）
+ *   st_update_shelved  按数据行下标修改商品的上架状态（取 stock->is_shelved）
+ *   st_list            列出当前仓库的全部库存信息
+ *   st_search          按关键字在各列做子串匹配并打印库存记录
+ *   st_find            按数据行下标查看一条商品库存详细信息
+ *   st_search_code     按商品编号精确查找对应商品行
+ *   st_warn            扫描库存数量是否超出预警下限或上限，列出预警商品信息
+ *   st_scan            传入校验 CSV（第一列编号、第二列实际数量），与系统数量核对后在
+ *                      temp 下生成 differ.csv（编号,系统数量,实际数量）并打印
+ *   st_adjust          按 differ.csv 中的实际数量更新对应商品的系统数量
+ */
 
 #endif /* WMS_STOCK_H */

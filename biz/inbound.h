@@ -1,10 +1,10 @@
 /**
  * @file    inbound.h
  * @brief   入库管理（需求 D）：入库记录、入库查询、入库验收、入库流程控制。
- * @author  [姓名]
+ * @author  黄硕
  * @date    2026-12-04
  * @version 1.0.0
- * @note    「上架」这一步的取名需要先定案：规范表 10-3 的函数正例写的是 ib_shelve，
+ * @note    本模块用 ib_ 前缀。「上架」这一步的取名需要先定案：规范表 10-3 的函数正例写的是 ib_shelve，
  *          但 shelve 不在同表的动词白名单内（白名单 22 个动词里没有它）。两种处置：
  *          1) 上架含状态推进 + 写库存，用 ib_commit（白名单内，推荐，不必扩表）；
  *          2) 必须与 ib_commit 区分时，在 00-文档/04-变更记录.md 把 shelve 登记为
@@ -15,30 +15,43 @@
 #ifndef WMS_INBOUND_H
 #define WMS_INBOUND_H
 
+#include <stddef.h>
 #include "../common/types.h"
-#include "../common/error_code.h"
-#include "../common/config.h"
+
+enum InboundCol {
+    IB_CODE,
+    IB_DATE,
+    IB_SUPPLIER,
+    IB_NAME,
+    IB_SPECIFICATION,
+    IB_QUANTITY,
+    IB_PRICE,
+    IB_MANAGER,
+    IB_WAREHOUSE_CODE,
+    IB_IS_CHECKED
+};
+
+int ib_format(char *dest, InboundNote *ib_note);
+int ib_create(InboundNote *ib_note);
+int ib_remove(int row);
+int ib_update(int row, InboundNote *ib_note);
+int ib_list(void);
+int ib_list_unchecked(void);
+int ib_search(const char *keywords);
+int ib_find(int row);
+int ib_search_code(const char *code);
 
 /*
- * 命名约定
- *   模块前缀  ib_            对应需求 D
- *   类型      InboundNote 入库单
- *   枚举值    IB_ + 状态名
- *   权限宏    PERM_IB_COMMIT
- *   取消      inbound_add（应 ib_add）、ib_do_receive / ib_handle / ib_check
- *
- * 待登记函数
- *   ib_create     录入入库记录：数量、日期、负责人、来源
- *   ib_find       按入库单号、日期、负责人查询单条
- *   ib_list       按条件列出入库记录
- *   ib_validate   验收校验：数量与到货单一致、质量状态合法（只校验，不改状态）
- *   ib_commit     过账：确认收货并写入库存（内部逐行调 st_adjust，失败按副本回滚）
- *
- * 待登记枚举值
- *   IB_CREATED    已建单
- *   IB_RECEIVED   已收货
- *   IB_VALIDATED  已验收
- *   IB_SHELVED    已上架（此值名沿用规范表 10-3 的 IB_SHELVED 正例）
+ * 待定义函数功能
+ *   ib_format          将一条入库单按 inbound.csv 列顺序格式化为一行文本
+ *   ib_create          录入一条入库记录并保存到 inbound.csv
+ *   ib_remove          按数据行下标删除一条入库记录
+ *   ib_update          按数据行下标修改一条入库记录
+ *   ib_list            按条件列出全部入库记录
+ *   ib_list_unchecked  列出所有未审批（is_checked 为 0）的入库记录
+ *   ib_search          按关键字在各列做子串匹配并打印入库记录
+ *   ib_find            按数据行下标查看一条入库记录
+ *   ib_search_code     按入库单号精确查找一条入库记录
  */
 
 #endif /* WMS_INBOUND_H */

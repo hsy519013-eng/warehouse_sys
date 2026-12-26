@@ -1,7 +1,7 @@
 /**
  * @file    outbound.h
  * @brief   出库管理（需求 E）：出库记录、出库查询、出库审核、出库流程控制。
- * @author  [姓名]
+ * @author  黄硕
  * @date    2026-12-04
  * @version 1.0.0
  * @note    本模块用 ob_ 前缀。流程四步「申请、审批、拣货、发货」中，
@@ -12,31 +12,44 @@
 #ifndef WMS_OUTBOUND_H
 #define WMS_OUTBOUND_H
 
+#include <stddef.h>
 #include "../common/types.h"
-#include "../common/error_code.h"
-#include "../common/config.h"
+
+enum OntboundCol {
+    OB_CODE,
+    OB_DATE,
+    OB_CUSTOMER,
+    OB_NAME,
+    OB_SPECIFICATION,
+    OB_QUANTITY,
+    OB_PRICE,
+    OB_MANAGER,
+    OB_DESTINATION,
+    OB_WAREHOUSE_CODE,
+    OB_IS_CHECKED
+};
+
+int ob_format(char *dest, OutboundNote *ob_note);
+int ob_create(OutboundNote *ob_note);
+int ob_remove(int row);
+int ob_update(int row, OutboundNote *ob_note);
+int ob_list(void);
+int ob_list_unchecked(void);
+int ob_search(const char *keywords);
+int ob_find(int row);
+int ob_search_code(const char *code);
 
 /*
- * 命名约定
- *   模块前缀  ob_            对应需求 E
- *   类型      OutboundNote 出库单
- *   枚举值    OB_ + 状态名
- *   权限宏    PERM_OB_APPROVE
- *   取消      outbound_add、ob_check / ob_handle / ob_del
- *
- * 待登记函数
- *   ob_create     录入出库记录：数量、日期、接收人、目的地
- *   ob_find       按出库单号、日期、接收人查询单条
- *   ob_list       按条件列出出库记录
- *   ob_validate   审核校验：出库理由合法、申请数量不超过可用库存
- *   ob_commit     过账：扣减库存并推进状态（库存不足返回 ERR_STOCK_SHORT）
- *
- * 待登记枚举值
- *   OB_CREATED    已申请
- *   OB_SUBMITTED  待审核
- *   OB_APPROVED   已审核
- *   OB_COMMITTED  已发货
- *   OB_REJECTED   已驳回
+ * 待定义函数功能
+ *   ob_format          将一条出库单按 outbound.csv 列顺序格式化为一行文本
+ *   ob_create          录入一条出库记录并保存到 outbound.csv
+ *   ob_remove          按数据行下标删除一条出库记录
+ *   ob_update          按数据行下标修改一条出库记录
+ *   ob_list            按条件列出全部出库记录
+ *   ob_list_unchecked  列出所有未审批（is_check 为 0）的出库记录
+ *   ob_search          按关键字在各列做子串匹配并打印出库记录
+ *   ob_find            按数据行下标查看一条出库记录
+ *   ob_search_code     按出库单号精确查找一条出库记录
  */
 
 #endif /* WMS_OUTBOUND_H */

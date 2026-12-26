@@ -70,7 +70,7 @@ typedef struct InboundNote {
     Goods goods;
     char manager[WMS_NAME_LEN];
     char warehouse_code[WMS_NAME_LEN];
-    int is_check;
+    int is_checked;
 } InboundNote;
 
 typedef struct OutboundNote {
@@ -81,7 +81,7 @@ typedef struct OutboundNote {
     char manager[WMS_NAME_LEN];
     char destination[WMS_NAME_LEN];
     char warehouse_code[WMS_NAME_LEN];
-    int is_check;
+    int is_checked;
 } OutboundNote;
 
 typedef struct Table {

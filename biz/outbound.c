@@ -1,7 +1,7 @@
 /**
  * @file    outbound.c
  * @brief   出库管理的实现。标识符命名要求见 outbound.h 顶部注释块。
- * @author  [姓名]
+ * @author  赵敏
  * @date    2026-12-04
  * @version 1.0.0
  * @note    本文件包含 stock.h：出库过账要扣减库存，属规范（五）6 允许的被调模块依赖。
