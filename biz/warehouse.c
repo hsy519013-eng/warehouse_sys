@@ -19,6 +19,8 @@
 #include "../common/str.h"
 #include "user.h"
 
+#define WH_TABLE_WIDTH 20
+
 /**
  * @brief  把一条仓库记录格式化成一行 CSV 文本（末尾带 '\n'）。
  * @param[out] dest       接收格式化结果的缓冲，至少 WMS_INPUT_CAP 字节
@@ -149,7 +151,7 @@ int wh_list(void)
         csv_free(&table);
         return rc;
     }
-    table_print_all(table, 15);
+    table_print_all(table, WH_TABLE_WIDTH);
     csv_free(&table);
     return ERR_OK;
 }
@@ -177,7 +179,7 @@ int wh_search(const char *keywords)
         csv_free(&table);
         return rc;
     }
-    table_print_all_by_keywords(table, keywords, 15);
+    table_print_all_by_keywords(table, keywords, WH_TABLE_WIDTH);
     csv_free(&table);
     return ERR_OK;
 }

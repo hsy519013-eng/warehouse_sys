@@ -19,19 +19,13 @@
 enum Page {
     MAINPAGE = 000,
     WAREHOUSEPAGE = 110,
-    ORDERPAGE = 120,
-    INBOUNDPAGE = 130,
-    OUTBOUNDPAGE = 140,
-    STOCKPAGE = 150,
-    REPORTPAGE = 160,
-    USERPAGE = 170,
-    BACKUPPAGE = 180,
-    NOTICEPAGE = 190
-};
-
-enum OrderType {
-    OD_INBOUND = 10,
-    OD_OUTBOUND
+    INBOUNDPAGE = 120,
+    OUTBOUNDPAGE = 130,
+    STOCKPAGE = 140,
+    REPORTPAGE = 150,
+    USERPAGE = 160,
+    BACKUPPAGE = 170,
+    NOTICEPAGE = 180
 };
 
 typedef struct Date {
@@ -68,17 +62,6 @@ typedef struct Goods {
     int quantity;
     int price;
 } Goods;
-
-typedef struct Order {
-    char code[WMS_CODE_LEN];
-    Date date;
-    char partner[WMS_NAME_LEN];
-    Goods goods;
-    char manager[WMS_NAME_LEN];
-    char warehouse_code[WMS_NAME_LEN];
-    int is_check;
-    enum OrderType order_type;
-} Order;
 
 typedef struct InboundNote {
     char code[WMS_CODE_LEN];

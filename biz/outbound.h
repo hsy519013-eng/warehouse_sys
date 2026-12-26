@@ -4,7 +4,7 @@
  * @author  [姓名]
  * @date    2026-12-04
  * @version 1.0.0
- * @note    前缀 od_ 已判给订单，本模块用 ob_。流程四步「申请、审批、拣货、发货」中，
+ * @note    本模块用 ob_ 前缀。流程四步「申请、审批、拣货、发货」中，
  *          「拣货」「发货」若要各自成函数，pick / ship 均不在表 10-3 白名单内——
  *          按状态推进用 ob_commit 表达，或在变更记录登记扩展动词，不得直接取名 ob_pick。
  */
@@ -22,7 +22,7 @@
  *   类型      OutboundNote 出库单
  *   枚举值    OB_ + 状态名
  *   权限宏    PERM_OB_APPROVE
- *   取消      od_ 前缀（那是订单的）、outbound_add、ob_check / ob_handle / ob_del
+ *   取消      outbound_add、ob_check / ob_handle / ob_del
  *
  * 待登记函数
  *   ob_create     录入出库记录：数量、日期、接收人、目的地

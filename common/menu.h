@@ -19,7 +19,6 @@
 int menu_print_main(const char *warehouse_id);
 int menu_print_warehouse(const char *warehouse_id);
 int menu_print_stock(const char *warehouse_id);
-int menu_print_order(const char *warehouse_id);
 int menu_print_inbound(const char *warehouse_id);
 int menu_print_outbound(const char *warehouse_id);
 int menu_print_report(const char *warehouse_id);

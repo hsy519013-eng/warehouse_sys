@@ -20,6 +20,8 @@
 #include "../common/table.h"
 #include "user.h"
 
+#define BK_TABLE_WIDTH 20
+
 /**
  * @brief  生成一次备份：按当前时间建目录，并把 csv 目录下的表全部复制进去。
  * @return  ERR_OK 备份命令执行成功；ERR_IO time() 取不到时间、localtime() 返回 NULL
@@ -74,7 +76,7 @@ int bak_list(void)
         csv_free(&table);
         return rc;
     }
-    table_print_all(table, 15);
+    table_print_all(table, BK_TABLE_WIDTH);
     csv_free(&table);
     return ERR_OK;
 }

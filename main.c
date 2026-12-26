@@ -27,7 +27,6 @@
 #include "biz/cfg.h"
 #include "biz/inbound.h"
 #include "biz/notice.h"
-#include "biz/order.h"
 #include "biz/outbound.h"
 #include "biz/report.h"
 #include "biz/stock.h"
@@ -77,10 +76,7 @@ void s_console_parse(int argc, char *argv[])
     if (argc == 1) {
         printf("缺少参数, 输入--help查看帮助文档\n");
     } else if (argc == 2 && str_cmp(argv[1], "--test") == 0) {
-        Table *table = (Table*)malloc(sizeof(Table));
-        csv_load(table, WMS_ODFILE_PATH);
-        table_print_cols_with_index(table, 13, 0, 1, 2, 3, 5, 7, -1);
-        csv_free(&table);
+        s_vision_system();
         system("pause");
     } else if (argc == 2 && str_cmp(argv[1], "--version") == 0) {
         printf("版本号: 1.0.0\n");
@@ -508,24 +504,21 @@ void s_vision_system(void)
                 current_page = STOCKPAGE;
                 break;
             case 3:
-                current_page = ORDERPAGE;
-                break;
-            case 4:
                 current_page = INBOUNDPAGE;
                 break;
-            case 5:
+            case 4:
                 current_page = OUTBOUNDPAGE;
                 break;
-            case 6:
+            case 5:
                 current_page = REPORTPAGE;
                 break;
-            case 7:
+            case 6:
                 current_page = USERPAGE;
                 break;
-            case 8:
+            case 7:
                 current_page = BACKUPPAGE;
                 break;
-            case 9:
+            case 8:
                 current_page = NOTICEPAGE;
                 break;
             default:
@@ -733,37 +726,6 @@ void s_vision_system(void)
             case 8:
                 break;
             case 9:
-                break;
-            default:
-                break;
-            }
-        } else if (current_page == ORDERPAGE) {
-            menu_print_order(warehouse_code);
-            char input[WMS_INPUT_CAP];
-            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
-            int code;
-            while (1) {
-                int rc = num_parse_int(input, &code);
-                if (rc == ERR_OK && code >= 0 && code <= 9) {
-                    break;
-                } else {
-                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
-                    continue;
-                }
-            }
-            switch (code) {
-            case 0:
-                current_page = MAINPAGE;
-                break;
-            case 1:
-                break;
-            case 2:
-                break;
-            case 3:
-                break;
-            case 4:
-                break;
-            case 5:
                 break;
             default:
                 break;
