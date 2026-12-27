@@ -197,6 +197,39 @@ int ob_update(int row, OutboundNote *ob_note, const char *warehouse_code)
 }
 
 /**
+ * @brief  按数据行下标把出库记录的审批状态置为已审批（「是」）。
+ * @param[in]  row             数据行下标（0 起，不含表头）
+ * @param[in]  warehouse_code  仓库编号；非 NULL 时该行必须属于该仓库，NULL 时不限制仓库
+ * @return  ERR_OK 成功；ERR_INVALID_ARG row 越界；ERR_NOT_FOUND 该行不属于指定仓库；
+ *          ERR_NO_MEM 表分配失败；其余为 csv_load / csv_save 返回码
+ * @note    只改写 OB_IS_CHECKED 列为「是」，其余列保持原值，整表读改写后保存。
+ */
+int ob_check(int row, const char *warehouse_code)
+{
+    Table *table = (Table *)malloc(sizeof(Table));
+    if (table == NULL) {
+        return ERR_NO_MEM;
+    }
+    int rc = csv_load(table, WMS_OBFILE_PATH);
+    if (rc != ERR_OK) {
+        csv_free(&table);
+        return rc;
+    }
+    if (row < 0 || row >= table->data_row) {
+        csv_free(&table);
+        return ERR_INVALID_ARG;
+    }
+    if (!s_is_in_warehouse(table, row, warehouse_code)) {
+        csv_free(&table);
+        return ERR_NOT_FOUND;
+    }
+    str_copy(table->td[row][OB_IS_CHECKED], "是", 0, -1);
+    rc = csv_save(table, WMS_OBFILE_PATH);
+    csv_free(&table);
+    return rc;
+}
+
+/**
  * @brief  列出 outbound.csv 中的出库记录；warehouse_code 非 NULL 时只列该仓库。
  * @param[in]  warehouse_code  仓库编号；为 NULL 时列出全部
  * @return  ERR_OK 已打印；ERR_NO_MEM 表分配失败；其余为 csv_load 返回码
@@ -229,7 +262,7 @@ int ob_list(const char *warehouse_code)
 /**
  * @brief  列出所有未审批（is_checked 为 0，即「否」）的出库记录；warehouse_code 非 NULL 时只列该仓库。
  * @param[in]  warehouse_code  仓库编号；为 NULL 时列出全部
- * @return  ERR_OK 扫描完成；ERR_NO_MEM 表分配失败；其余为 csv_load 返回码
+ * @return  ERR_OK 有未审批记录；-1 无未审批记录；ERR_NO_MEM 表分配失败；其余为 csv_load 返回码
  * @note    同时满足「否」与仓库过滤时才打印，第一行命中时才打印表头；全部命中为空时输出提示。
  */
 int ob_list_unchecked(const char *warehouse_code)
@@ -256,6 +289,8 @@ int ob_list_unchecked(const char *warehouse_code)
     }
     if (!has_unchecked) {
         printf("当前无未审批出库记录\n");
+        csv_free(&table);
+        return -1;
     }
     csv_free(&table);
     return ERR_OK;

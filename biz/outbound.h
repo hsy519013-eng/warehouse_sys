@@ -1,7 +1,7 @@
 /**
  * @file    outbound.h
  * @brief   出库管理（需求 E）：出库记录、出库查询、出库审核、出库流程控制。
- * @author  黄硕
+ * @author  赵敏
  * @date    2026-12-04
  * @version 1.0.0
  * @note    本模块用 ob_ 前缀。流程四步「申请、审批、拣货、发货」中，
@@ -33,6 +33,7 @@ int ob_format(char *dest, OutboundNote *ob_note);
 int ob_create(OutboundNote *ob_note, const char *warehouse_code);
 int ob_remove(int row, const char *warehouse_code);
 int ob_update(int row, OutboundNote *ob_note, const char *warehouse_code);
+int ob_check(int row, const char *warehouse_code);
 int ob_list(const char *warehouse_code);
 int ob_list_unchecked(const char *warehouse_code);
 int ob_search(const char *keywords, const char *warehouse_code);
@@ -45,6 +46,7 @@ int ob_search_code(const char *code, const char *warehouse_code);
  *   ob_create          录入一条出库记录并保存到 outbound.csv
  *   ob_remove          按数据行下标删除一条出库记录
  *   ob_update          按数据行下标修改一条出库记录
+ *   ob_check           按数据行下标把出库记录标记为已审批（「是」）
  *   ob_list            按条件列出全部出库记录
  *   ob_list_unchecked  列出所有未审批（is_check 为 0）的出库记录
  *   ob_search          按关键字在各列做子串匹配并打印出库记录

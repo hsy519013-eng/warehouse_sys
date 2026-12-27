@@ -1,7 +1,7 @@
 /**
  * @file    inbound.h
  * @brief   入库管理（需求 D）：入库记录、入库查询、入库验收、入库流程控制。
- * @author  黄硕
+ * @author  赵敏
  * @date    2026-12-04
  * @version 1.0.0
  * @note    本模块用 ib_ 前缀。「上架」这一步的取名需要先定案：规范表 10-3 的函数正例写的是 ib_shelve，
@@ -35,6 +35,7 @@ int ib_format(char *dest, InboundNote *ib_note);
 int ib_create(InboundNote *ib_note, const char *warehouse_code);
 int ib_remove(int row, const char *warehouse_code);
 int ib_update(int row, InboundNote *ib_note, const char *warehouse_code);
+int ib_check(int row, const char *warehouse_code);
 int ib_list(const char *warehouse_code);
 int ib_list_unchecked(const char *warehouse_code);
 int ib_search(const char *keywords, const char *warehouse_code);
@@ -47,14 +48,15 @@ int ib_search_code(const char *code, const char *warehouse_code);
  *   ib_create          录入一条入库记录并保存到 inbound.csv
  *   ib_remove          按数据行下标删除一条入库记录
  *   ib_update          按数据行下标修改一条入库记录
+ *   ib_check           按数据行下标把入库记录标记为已审批（「是」）
  *   ib_list            按条件列出全部入库记录
  *   ib_list_unchecked  列出所有未审批（is_checked 为 0）的入库记录
  *   ib_search          按关键字在各列做子串匹配并打印入库记录
  *   ib_find            按数据行下标查看一条入库记录
  *   ib_search_code     按入库单号精确查找一条入库记录
- *   warehouse_code          除 ib_format 外均带该参数：为 NULL 表示不限制仓库（输出全部）；
- *                           非 NULL 只处理属于该仓库的记录；修改/删除/查询时行不属于该仓库
- *                           返回 ERR_NOT_FOUND
+ *   warehouse_code     除 ib_format 外均带该参数：为 NULL 表示不限制仓库（输出全部）；
+ *                      非 NULL 只处理属于该仓库的记录；修改/删除/查询时行不属于该仓库
+ *                      返回 ERR_NOT_FOUND
  */
 
 #endif /* WMS_INBOUND_H */

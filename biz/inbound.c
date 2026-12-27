@@ -191,6 +191,39 @@ int ib_update(int row, InboundNote *ib_note, const char *warehouse_code)
 }
 
 /**
+ * @brief  按数据行下标把入库记录的审批状态置为已审批（「是」）。
+ * @param[in]  row             数据行下标（0 起，不含表头）
+ * @param[in]  warehouse_code  仓库编号；非 NULL 时该行必须属于该仓库，NULL 时不限制仓库
+ * @return  ERR_OK 成功；ERR_INVALID_ARG row 越界；ERR_NOT_FOUND 该行不属于指定仓库；
+ *          ERR_NO_MEM 表分配失败；其余为 csv_load / csv_save 返回码
+ * @note    只改写 IB_IS_CHECKED 列为「是」，其余列保持原值，整表读改写后保存。
+ */
+int ib_check(int row, const char *warehouse_code)
+{
+    Table *table = (Table *)malloc(sizeof(Table));
+    if (table == NULL) {
+        return ERR_NO_MEM;
+    }
+    int rc = csv_load(table, WMS_IBFILE_PATH);
+    if (rc != ERR_OK) {
+        csv_free(&table);
+        return rc;
+    }
+    if (row < 0 || row >= table->data_row) {
+        csv_free(&table);
+        return ERR_INVALID_ARG;
+    }
+    if (!s_is_in_warehouse(table, row, warehouse_code)) {
+        csv_free(&table);
+        return ERR_NOT_FOUND;
+    }
+    str_copy(table->td[row][IB_IS_CHECKED], "是", 0, -1);
+    rc = csv_save(table, WMS_IBFILE_PATH);
+    csv_free(&table);
+    return rc;
+}
+
+/**
  * @brief  列出 inbound.csv 中的入库记录；warehouse_code 非 NULL 时只列该仓库。
  * @param[in]  warehouse_code  仓库编号；为 NULL 时列出全部
  * @return  ERR_OK 已打印；ERR_NO_MEM 表分配失败；其余为 csv_load 返回码
@@ -250,6 +283,8 @@ int ib_list_unchecked(const char *warehouse_code)
     }
     if (!has_unchecked) {
         printf("当前无未审批入库记录\n");
+        csv_free(&table);
+        return -1;
     }
     csv_free(&table);
     return ERR_OK;
