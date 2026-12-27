@@ -9,9 +9,11 @@
 #include "user.h"
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "../common/str.h"
 #include "../common/error_code.h"
 #include "../common/config.h"
+#include "warehouse.h"
 
 enum USER user = USR_GUEST;
 static char password_exchange[84] = "ZaY&*i=z.<IK0eEgGH^Pnx)3Scv-wb:R@f1jk7+$X>LO;BrtN#(J!6UmW5~yu2D4h9TpoCs`QlA,F_8VdMq";
@@ -28,7 +30,6 @@ static char password_exchange[84] = "ZaY&*i=z.<IK0eEgGH^Pnx)3Scv-wb:R@f1jk7+$X>L
  */
 int user_encipher(char *ciphertext, const char *plaintext)
 {
-    WMS_ALL_VISITOR
     if (ciphertext == NULL || plaintext == NULL) {
         return ERR_NULL_PTR;
     }
@@ -42,63 +43,83 @@ int user_encipher(char *ciphertext, const char *plaintext)
 
 /**
  * @brief  把全局身份 user 加密后保存到 temp/user.bin，供下次启动恢复身份。
- * @return  ERR_OK 写入完成；ERR_IO 打开 ./temp/user.bin 失败
+ * @param[in]  warehouse_code  当前仓库管理员负责的仓库编号；仅 USR_KEEPER 时使用，
+ *                             其他身份可为 NULL
+ * @return  ERR_OK 写入完成；ERR_IO 打开文件、写入或关闭失败；ERR_INVALID_ARG
+ *          USR_KEEPER 时 warehouse_code 为空或仓库不存在；ERR_BAD_STATE user 非法
  * @note    按 user 取 "USR_ADMIN"/"USR_KEEPER"/"USR_AUDITOR"/"USR_GUEST" 之一，
- *          经 user_encipher 变换后以 "wb" 写入；output 未初始化，fwrite 固定写
- *          WMS_INPUT_CAP 字节，字符串结尾之后的内容也一并落盘；default 分支不赋值，
- *          写入的是未初始化内存；fwrite 与 fclose 的返回值未检查，写失败仍返回 ERR_OK。
+ *          经 user_encipher 变换后按行写入：第一行为角色密文，USR_KEEPER 时第二行为
+ *          warehouse_code；与 user_check 的行式读取一一对应。
  */
-int user_login()
+int user_login(const char *warehouse_code)
 {
-    WMS_ALL_VISITOR
+    if (user == USR_KEEPER && (warehouse_code == NULL || wh_search_code(warehouse_code) < 0)) {
+        return ERR_INVALID_ARG;
+    }
+    const char *role_text = NULL;
+    switch (user) {
+    case USR_ADMIN:
+        role_text = "USR_ADMIN";
+        break;
+    case USR_KEEPER:
+        role_text = "USR_KEEPER";
+        break;
+    case USR_AUDITOR:
+        role_text = "USR_AUDITOR";
+        break;
+    case USR_GUEST:
+        role_text = "USR_GUEST";
+        break;
+    default:
+        return ERR_BAD_STATE;
+    }
     FILE *userfile = fopen(".\\temp\\user.bin", "wb");
     if (userfile == NULL) {
         return ERR_IO;
     }
     char output[WMS_INPUT_CAP];
-    switch (user) {
-    case USR_ADMIN:
-        user_encipher(output, "USR_ADMIN");
-        break;
-    case USR_KEEPER:
-        user_encipher(output, "USR_KEEPER");
-        break;
-    case USR_AUDITOR:
-        user_encipher(output, "USR_AUDITOR");
-        break;
-    case USR_GUEST:
-        user_encipher(output, "USR_GUEST");
-        break;
-    default:
-        break;
+    user_encipher(output, role_text);
+    int rc = fprintf(userfile, "%s\n", output);
+    if (rc >= 0 && user == USR_KEEPER) {
+        rc = fprintf(userfile, "%s\n", warehouse_code);
     }
-    fwrite(output, sizeof(char), WMS_INPUT_CAP, userfile);
-    fclose(userfile);
+    if (fclose(userfile) != 0 || rc < 0) {
+        return ERR_IO;
+    }
     return ERR_OK;
 }
 
 /**
- * @brief  从 temp/user.bin 读回密文，还原全局身份 user。
+ * @brief  从 temp/user.bin 读回密文，还原全局身份 user 与仓库管理员的仓库编号。
+ * @param[out] warehouse_code  二级指针，USR_KEEPER 时写入新分配的仓库编号（容量
+ *                             WMS_CODE_LEN）；传入非 NULL 指针地址，可传 &ptr
  * @return  ERR_OK 读取并比对完成（未命中任一身份时为 USR_GUEST）；
- *          ERR_IO 打开 ./temp/user.bin 失败
- * @note    读一行后依次用 user_encipher 算出四个身份的密文与输入 str_cmp，命中即改 user；
- *          进入时先把 user 置为 USR_GUEST；未检查 fgets 返回值，文件为空时 input 未初始化
- *          就参与比较；打开失败时直接返回，不改 user。
+ *          ERR_IO 打开文件或读取失败；ERR_NO_MEM 分配仓库编号失败；
+ *          ERR_INVALID_ARG 仓库编号过长
+ * @note    按行读取：第一行是角色密文，依次用 user_encipher 算出四个身份的密文与
+ *          str_cmp 比对；命中 USR_KEEPER 时再读第二行作为仓库编号并拷入新分配内存，
+ *          替换 *warehouse_code 原有的堆内存；文件为空时把 user 置为 USR_GUEST
+ *          并返回 ERR_IO；打开失败时直接返回，不改 user。
  */
-int user_check()
+int user_check(char **warehouse_code)
 {
-    WMS_ALL_VISITOR
     FILE *userfile = fopen(".\\temp\\user.bin", "rb");
     if (userfile == NULL) {
         return ERR_IO;
     }
     char input[WMS_INPUT_CAP];
-    if (fgets(input, WMS_INPUT_CAP, userfile) == NULL) {
+    if (fgets(input, sizeof(input), userfile) == NULL) {
+        fclose(userfile);
+        user = USR_GUEST;
+        return ERR_IO;
+    }
+    if (str_trim(input) != ERR_OK) {
         fclose(userfile);
         user = USR_GUEST;
         return ERR_IO;
     }
     char password[WMS_INPUT_CAP];
+    char *new_warehouse_code = NULL;
     user = USR_GUEST;
     user_encipher(password, "USR_ADMIN");
     if (str_cmp(password, input) == 0) {
@@ -107,16 +128,41 @@ int user_check()
     user_encipher(password, "USR_KEEPER");
     if (str_cmp(password, input) == 0) {
         user = USR_KEEPER;
+        if (fgets(input, sizeof(input), userfile) == NULL || str_trim(input) != ERR_OK) {
+            fclose(userfile);
+            user = USR_GUEST;
+            return ERR_IO;
+        }
+        int code_len = str_len(input);
+        if (code_len <= 0 || code_len >= WMS_CODE_LEN) {
+            fclose(userfile);
+            user = USR_GUEST;
+            return ERR_INVALID_ARG;
+        }
+        new_warehouse_code = (char*)malloc(sizeof(char) * WMS_CODE_LEN);
+        if (new_warehouse_code == NULL) {
+            fclose(userfile);
+            user = USR_GUEST;
+            return ERR_NO_MEM;
+        }
+        str_copy(new_warehouse_code, input, 0, -1);
     }
-    user_encipher(password, "USR_AUDITOR");
-    if (str_cmp(password, input) == 0) {
-        user = USR_AUDITOR;
-    }
-    user_encipher(password, "USR_GUEST");
-    if (str_cmp(password, input) == 0) {
-        user = USR_GUEST;
+    if (user != USR_KEEPER) {
+        user_encipher(password, "USR_AUDITOR");
+        if (str_cmp(password, input) == 0) {
+            user = USR_AUDITOR;
+        }
+        user_encipher(password, "USR_GUEST");
+        if (str_cmp(password, input) == 0) {
+            user = USR_GUEST;
+        }
     }
     fclose(userfile);
+    if (user == USR_KEEPER && warehouse_code != NULL) {
+        free(*warehouse_code);
+        *warehouse_code = new_warehouse_code;
+    } else {
+        free(new_warehouse_code);
+    }
     return ERR_OK;
 }
-

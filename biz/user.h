@@ -13,9 +13,8 @@
 #ifndef WMS_USER_H
 #define WMS_USER_H
 
+#include <stddef.h>
 #include "../common/types.h"
-#include "../common/error_code.h"
-#include "../common/config.h"
 
 /*
  * ÃüÃûÔ¼¶¨
@@ -52,7 +51,7 @@ enum USER {
 extern enum USER user;
 
 int user_encipher(char *ciphertext, const char *plaintext);
-int user_login();
-int user_check();
+int user_login(const char *warehouse_code);
+int user_check(char **warehouse_code);
 
 #endif /* WMS_USER_H */

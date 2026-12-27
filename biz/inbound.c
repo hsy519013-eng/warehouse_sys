@@ -12,13 +12,282 @@
 #include "inbound.h"
 
 #include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
 
-#include "stock.h"
-
+#include "../common/config.h"
 #include "../common/csv.h"
+#include "../common/date.h"
+#include "../common/error_code.h"
 #include "../common/error_msg.h"
 #include "../common/log.h"
+#include "../common/str.h"
+#include "../common/table.h"
+#include "stock.h"
+#include "user.h"
 
-/* TODO([姓名], 2026-12-04): 按 inbound.h 登记的清单实现函数体。
- *   ib_commit 逐行调 st_adjust，中途失败必须按已写入的副本回滚（表 10-6）；
- *   上架这一步在 shelve 未登记为白名单扩展前，一律用 ib_commit 表达，不另起 ib_shelve。 */
+#define IB_TABLE_WIDTH 8
+
+/**
+ * @brief  把一条入库单按 inbound.csv 列顺序格式化成一行 CSV 文本（末尾带 '\n'）。
+ * @param[out] dest     接收结果的缓冲，至少 WMS_INPUT_CAP 字节
+ * @param[in]  ib_note  待格式化的入库单
+ * @return  ERR_OK 成功；ERR_NULL_PTR 参数为空；ERR_INVALID_ARG/ERR_BUF_SMALL 来自
+ *          date_format 或 str_format
+ * @note    日期先经 date_format 转 "YYYY-MM-DD"；is_checked 映射为中文「是」/「否」，
+ *          与 csv/inbound.csv 的实际数据保持一致；末尾 '\n' 为 table_parse_row 解析所需。
+ */
+int ib_format(char *dest, InboundNote *ib_note)
+{
+    if (dest == NULL || ib_note == NULL) {
+        return ERR_NULL_PTR;
+    }
+    char date_text[WMS_DATE_LEN];
+    int rc = date_format(&ib_note->date, date_text, WMS_DATE_LEN);
+    if (rc != ERR_OK) {
+        return rc;
+    }
+    return str_format(dest, WMS_INPUT_CAP,
+        "%s,%s,%s,%s,%s,%d,%d,%s,%s,%s\n",
+        ib_note->code, date_text, ib_note->supplier,
+        ib_note->goods.name, ib_note->goods.specification,
+        ib_note->goods.quantity, ib_note->goods.price,
+        ib_note->manager, ib_note->warehouse_code,
+        ib_note->is_checked ? "是" : "否");
+}
+
+/**
+ * @brief  向 inbound.csv 追加一条入库记录。
+ * @param[in]  ib_note  待录入的入库单，不可为 NULL
+ * @return  ERR_OK 成功；ERR_NULL_PTR 参数为空；ERR_NO_MEM 表分配失败；
+ *          其余为 csv_load / ib_format / table_parse_row / csv_save 的返回码
+ * @note    按 csv_load、ib_format、table_parse_row、csv_save、csv_free 整表读改写；
+ *          每一步都接返回码，失败提前释放表句柄。
+ */
+int ib_create(InboundNote *ib_note)
+{
+    if (ib_note == NULL) {
+        return ERR_NULL_PTR;
+    }
+    Table *table = (Table *)malloc(sizeof(Table));
+    if (table == NULL) {
+        return ERR_NO_MEM;
+    }
+    int rc = csv_load(table, WMS_IBFILE_PATH);
+    if (rc != ERR_OK) {
+        csv_free(&table);
+        return rc;
+    }
+    char row_text[WMS_INPUT_CAP];
+    rc = ib_format(row_text, ib_note);
+    if (rc == ERR_OK) {
+        rc = table_parse_row(table, row_text);
+    }
+    if (rc == ERR_OK) {
+        rc = csv_save(table, WMS_IBFILE_PATH);
+    }
+    csv_free(&table);
+    return rc;
+}
+
+/**
+ * @brief  按数据行下标删除一条入库记录。
+ * @param[in]  row  数据行下标（0 起，不含表头）
+ * @return  ERR_OK 成功；ERR_INVALID_ARG row 越界；ERR_NO_MEM 表分配失败；其余为 csv_load 返回码
+ * @note    用 csv_save_remove 跳过该行写回，最后释放表句柄。
+ */
+int ib_remove(int row)
+{
+    Table *table = (Table *)malloc(sizeof(Table));
+    if (table == NULL) {
+        return ERR_NO_MEM;
+    }
+    int rc = csv_load(table, WMS_IBFILE_PATH);
+    if (rc != ERR_OK) {
+        csv_free(&table);
+        return rc;
+    }
+    if (row < 0 || row >= table->data_row) {
+        csv_free(&table);
+        return ERR_INVALID_ARG;
+    }
+    rc = csv_save_remove(table, WMS_IBFILE_PATH, row);
+    csv_free(&table);
+    return rc;
+}
+
+/**
+ * @brief  用新内容覆盖 inbound.csv 中指定数据行的入库记录。
+ * @param[in]  row     数据行下标（0 起，不含表头）
+ * @param[in]  ib_note 新的入库单，不可为 NULL
+ * @return  ERR_OK 成功；ERR_NULL_PTR 参数为空；ERR_INVALID_ARG row 越界；
+ *          ERR_NO_MEM 表分配失败；其余为 csv_load 返回码
+ * @note    整行重写后由 csv_save 覆盖写回；先校验 row 再格式化，避免越界写。
+ */
+int ib_update(int row, InboundNote *ib_note)
+{
+    if (ib_note == NULL) {
+        return ERR_NULL_PTR;
+    }
+    Table *table = (Table *)malloc(sizeof(Table));
+    if (table == NULL) {
+        return ERR_NO_MEM;
+    }
+    int rc = csv_load(table, WMS_IBFILE_PATH);
+    if (rc != ERR_OK) {
+        csv_free(&table);
+        return rc;
+    }
+    if (row < 0 || row >= table->data_row) {
+        csv_free(&table);
+        return ERR_INVALID_ARG;
+    }
+    char row_text[WMS_INPUT_CAP];
+    rc = ib_format(row_text, ib_note);
+    if (rc == ERR_OK) {
+        rc = table_parse_update_row(table, row_text, row);
+    }
+    if (rc == ERR_OK) {
+        rc = csv_save(table, WMS_IBFILE_PATH);
+    }
+    csv_free(&table);
+    return rc;
+}
+
+/**
+ * @brief  列出 inbound.csv 中全部入库记录。
+ * @return  ERR_OK 已打印；ERR_NO_MEM 表分配失败；其余为 csv_load 返回码
+ * @note    经 table_print_all 输出对齐，业务代码不手写空格。
+ */
+int ib_list(void)
+{
+    Table *table = (Table *)malloc(sizeof(Table));
+    if (table == NULL) {
+        return ERR_NO_MEM;
+    }
+    int rc = csv_load(table, WMS_IBFILE_PATH);
+    if (rc != ERR_OK) {
+        csv_free(&table);
+        return rc;
+    }
+    table_print_all(table, IB_TABLE_WIDTH);
+    csv_free(&table);
+    return ERR_OK;
+}
+
+/**
+ * @brief  列出所有未审批（is_checked 为 0，即「否」）的入库记录。
+ * @return  ERR_OK 扫描完成；ERR_NO_MEM 表分配失败；其余为 csv_load 返回码
+ * @note    命中第一行时才打印表头；全部已审批时输出提示。
+ */
+int ib_list_unchecked(void)
+{
+    Table *table = (Table *)malloc(sizeof(Table));
+    if (table == NULL) {
+        return ERR_NO_MEM;
+    }
+    int rc = csv_load(table, WMS_IBFILE_PATH);
+    if (rc != ERR_OK) {
+        csv_free(&table);
+        return rc;
+    }
+    int has_unchecked = 0;
+    for (int i = 0; i < table->data_row; i++) {
+        if (str_cmp(table->td[i][IB_IS_CHECKED], "否") == 0) {
+            if (!has_unchecked) {
+                table_print_header(table, IB_TABLE_WIDTH);
+                has_unchecked = 1;
+            }
+            table_print_row(table, i, IB_TABLE_WIDTH);
+        }
+    }
+    if (!has_unchecked) {
+        printf("当前无未审批入库记录\n");
+    }
+    csv_free(&table);
+    return ERR_OK;
+}
+
+/**
+ * @brief  按关键字筛选并打印匹配的入库记录。
+ * @param[in]  keywords  关键字子串，不可为 NULL
+ * @return  ERR_OK 成功；ERR_NULL_PTR 参数为空；ERR_NO_MEM 表分配失败；其余为 csv_load 返回码
+ * @note    任意一列包含关键字即算匹配。
+ */
+int ib_search(const char *keywords)
+{
+    if (keywords == NULL) {
+        return ERR_NULL_PTR;
+    }
+    Table *table = (Table *)malloc(sizeof(Table));
+    if (table == NULL) {
+        return ERR_NO_MEM;
+    }
+    int rc = csv_load(table, WMS_IBFILE_PATH);
+    if (rc != ERR_OK) {
+        csv_free(&table);
+        return rc;
+    }
+    table_print_all_by_keywords(table, keywords, IB_TABLE_WIDTH);
+    csv_free(&table);
+    return ERR_OK;
+}
+
+/**
+ * @brief  打印指定数据行入库单的字段明细（表头名 : 字段值）。
+ * @param[in]  row  数据行下标（0 起）
+ * @return  ERR_OK 已打印；ERR_INVALID_ARG row 越界；ERR_NO_MEM 表分配失败；其余为 csv_load 返回码
+ * @note    先校验 row，避免像 wh_find 那样越界读。
+ */
+int ib_find(int row)
+{
+    Table *table = (Table *)malloc(sizeof(Table));
+    if (table == NULL) {
+        return ERR_NO_MEM;
+    }
+    int rc = csv_load(table, WMS_IBFILE_PATH);
+    if (rc != ERR_OK) {
+        csv_free(&table);
+        return rc;
+    }
+    if (row < 0 || row >= table->data_row) {
+        csv_free(&table);
+        return ERR_INVALID_ARG;
+    }
+    for (int i = 0; i < table->column; i++) {
+        printf("%s : %s\n", table->th[i], table->td[row][i]);
+    }
+    csv_free(&table);
+    return ERR_OK;
+}
+
+/**
+ * @brief  按入库单号精确查找对应的数据行下标。
+ * @param[in]  code  入库单号，如 "IB001"
+ * @return  命中返回数据行下标（0 起）；未找到返回 -1；code 为 NULL 返回 ERR_NULL_PTR；
+ *          ERR_NO_MEM 表分配失败；其余为 csv_load 返回码
+ * @note    逐行比较 IB_CODE 列；只返回行下标，表数据不返回给调用方。
+ */
+int ib_search_code(const char *code)
+{
+    if (code == NULL) {
+        return ERR_NULL_PTR;
+    }
+    Table *table = (Table *)malloc(sizeof(Table));
+    if (table == NULL) {
+        return ERR_NO_MEM;
+    }
+    int rc = csv_load(table, WMS_IBFILE_PATH);
+    if (rc != ERR_OK) {
+        csv_free(&table);
+        return rc;
+    }
+    for (int i = 0; i < table->data_row; i++) {
+        if (str_cmp(table->td[i][IB_CODE], code) == 0) {
+            csv_free(&table);
+            return i;
+        }
+    }
+    csv_free(&table);
+    return -1;
+}

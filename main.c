@@ -38,6 +38,7 @@ static enum Page current_page = MAINPAGE;
 static char *warehouse_code = NULL;
 static void s_console_parse(int argc, char *argv[]);
 static void s_vision_input(char *input, int size, const char *prompt);
+static void s_set_warehouse_code(const char *new_code);
 static void s_vision_system(void);
 
 /**
@@ -53,7 +54,7 @@ int main(int argc, char *argv[])
 {
     log_init("./warehouse_sys.log");
     log_save(__func__, __LINE__, ERR_OK, "程序启动");
-    user_check();
+    user_check(&warehouse_code);
     s_console_parse(argc, argv);
     log_close();
 }
@@ -320,13 +321,13 @@ void s_console_parse(int argc, char *argv[])
             if (argc != 3) {
                 printf("参数错误\n");
             } else {
-                printf("--setadmin [密码]               设置为管理员\n");
-                printf("--setkeeper [密码]              设置为仓库管理员\n");
-                printf("--setauditor [密码]             设置为审核员\n");
-                printf("--setguest [密码]               设置为访客\n");
-                printf("--getkeeper [姓名] [仓库编号]   查看仓库管理员密码\n");
-                printf("--getauditor [姓名]             查看审核员密码\n");
-                printf("--status                        查看当前身份\n");
+                printf("--setadmin [密码]                          设置为管理员\n");
+                printf("--setkeeper [姓名] [仓库编号] [密码]       设置为仓库管理员\n");
+                printf("--setauditor [姓名] [密码]                 设置为审核员\n");
+                printf("--setguest                                 设置为访客\n");
+                printf("--getkeeper [姓名] [仓库编号]              查看仓库管理员密码\n");
+                printf("--getauditor [姓名]                        查看审核员密码\n");
+                printf("--status                                   查看当前身份\n");
             }
         } else if (str_cmp(argv[2], "--status") == 0) {
             if (argc != 3) {
@@ -359,43 +360,55 @@ void s_console_parse(int argc, char *argv[])
                 user_encipher(real_password, "我要申请管理员进行登入,请给我adminkey");
                 if (str_cmp(argv[3], real_password) == 0) {
                     user = USR_ADMIN;
-                    user_login();
+                    user_login(NULL);
                     printf("设定为管理员成功!\n");
                 } else {
                     printf("密码错误\n");
                 }
             }
         } else if (str_cmp(argv[2], "--setkeeper") == 0) {
-            if (argc < 4) {
+            if (argc < 6) {
                 printf("缺少参数\n");
-                printf("[密码]\n");
-            } else if (str_len(argv[3]) <= 0) {
-                printf("密码错误\n");
+                printf("[姓名] [仓库编号] [密码]\n");
             } else {
-                user = USR_KEEPER;
-                user_login();
-                printf("设定为仓库管理员成功!\n");
+                char plaintext[WMS_INPUT_CAP];
+                char real_password[WMS_INPUT_CAP];
+                str_format(plaintext, WMS_INPUT_CAP, "申请仓库管理员进行登入,%s,%s", argv[3], argv[4]);
+                user_encipher(real_password, plaintext);
+                if (str_cmp(argv[5], real_password) == 0) {
+                    user = USR_KEEPER;
+                    if (user_login(argv[4]) == ERR_INVALID_ARG) {
+                        user = USR_GUEST;
+                        printf("仓库不存在!\n");
+                    } else {
+                        s_set_warehouse_code(argv[4]);
+                        printf("设定为仓库管理员成功!\n");
+                    }
+                } else {
+                    printf("密码错误\n");
+                }
             }
         } else if (str_cmp(argv[2], "--setauditor") == 0) {
-            if (argc < 4) {
+            if (argc < 5) {
                 printf("缺少参数\n");
-                printf("[密码]\n");
-            } else if (str_len(argv[3]) <= 0) {
-                printf("密码错误\n");
+                printf("[姓名] [密码]\n");
             } else {
-                user = USR_AUDITOR;
-                user_login();
-                printf("设定为审核员成功!\n");
+                char plaintext[WMS_INPUT_CAP];
+                char real_password[WMS_INPUT_CAP];
+                str_format(plaintext, WMS_INPUT_CAP, "申请审核员进行登入,%s", argv[3]);
+                user_encipher(real_password, plaintext);
+                if (str_cmp(argv[4], real_password) == 0) {
+                    user = USR_AUDITOR;
+                    user_login(NULL);
+                    printf("设定为审核员成功!\n");
+                } else {
+                    printf("密码错误\n");
+                }
             }
         } else if (str_cmp(argv[2], "--setguest") == 0) {
-            if (argc < 4) {
-                printf("缺少参数\n");
-                printf("[密码]\n");
-            } else {
-                user = USR_GUEST;
-                user_login();
-                printf("设定为访客成功!\n");
-            }
+            user = USR_GUEST;
+            user_login(NULL);
+            printf("设定为访客成功!\n");
         } else if (str_cmp(argv[2], "--getkeeper") == 0) {
             if (user != USR_ADMIN) {
                 printf("权限不足\n");
@@ -449,6 +462,20 @@ void s_vision_input(char *input, int size, const char *prompt)
         err_print(rc);
         log_save(__func__, __LINE__, rc, "str_load读入错误");
     }
+}
+
+void s_set_warehouse_code(const char *new_code)
+{
+    if (new_code == NULL) {
+        log_save(__func__, __LINE__, ERR_NULL_PTR, NULL);
+    }
+    if (warehouse_code != NULL) {
+        free(warehouse_code);
+        warehouse_code = NULL;
+    }
+    char *new_warehouse_code = (char*)malloc(sizeof(char) * WMS_CODE_LEN);
+    str_copy(new_warehouse_code, new_code, 0, -1);
+    warehouse_code = new_warehouse_code;
 }
 
 // 用于自动判断是否要执行break
@@ -670,14 +697,7 @@ void s_vision_system(void)
                         s_vision_input(input, WMS_INPUT_CAP, "请输入正确的仓库编号:");
                         continue;
                     } else {
-                        if (warehouse_code != NULL) {
-                            free(warehouse_code);
-                            warehouse_code = NULL;
-                        }
-                        char *new_warehouse_code = (char*)malloc(sizeof(char) * WMS_CODE_LEN);
-                        str_copy(new_warehouse_code, input, 0, -1);
-                        warehouse_code = new_warehouse_code;
-                        break;
+                        s_set_warehouse_code(input);
                     }
                 }
                 printf("\n设定完毕!\n");
@@ -855,7 +875,7 @@ void s_vision_system(void)
                     printf("已经是访客\n\n");
                 } else {
                     user = USR_GUEST;
-                    user_login();
+                    user_login(NULL);
                     printf("设定为访客成功\n\n");
                 }
                 system("pause");
@@ -871,10 +891,9 @@ void s_vision_system(void)
                     char password[WMS_PASSWORD_LEN];
                     user_encipher(password, "我要申请管理员进行登入,请给我adminkey");
                     // e_aia=MVnHud#Ef!^^ab:`eY+hn#gTRpjirt;
-                    printf("%s\n", password);
                     if (str_cmp(input, password) == 0) {
                         user = USR_ADMIN;
-                        user_login();
+                        user_login(NULL);
                         printf("设定为管理员成功\n\n");
                     } else {
                         printf("密码错误\n\n");
@@ -890,18 +909,25 @@ void s_vision_system(void)
                     system("cls");
                     printf("输入 <- 返回\n\n");
                     char name[WMS_NAME_LEN];
-                    char warehouse_code[WMS_CODE_LEN];
+                    char warehouse_code_input[WMS_CODE_LEN];
                     char password[WMS_PASSWORD_LEN];
                     VISION_INPUT(name, WMS_BACK, "\n输入仓库管理员姓名:")
-                    VISION_INPUT(warehouse_code, WMS_BACK, "\n输入仓库编号:")
+                    VISION_INPUT(warehouse_code_input, WMS_BACK, "\n输入仓库编号:")
                     VISION_INPUT(password, WMS_BACK, "\n输入仓库管理员密码:")
-                    str_format(input, WMS_INPUT_CAP, "申请仓库管理员进行登入,%s,%s", name, warehouse_code);
+                    str_format(input, WMS_INPUT_CAP, "申请仓库管理员进行登入,%s,%s", name, warehouse_code_input);
                     char real_password[WMS_PASSWORD_LEN];
                     user_encipher(real_password, input);
                     if (str_cmp(password, real_password) == 0) {
-                        user_login();
+                        enum USER user_temp = user;
                         user = USR_KEEPER;
-                        printf("设定为仓库管理员成功\n\n");
+                        if (user_login(warehouse_code_input) == ERR_INVALID_ARG) {
+                            printf("%d\n", wh_search_code(warehouse_code_input));
+                            user = user_temp;
+                            printf("仓库不存在!\n");
+                        } else {
+                            s_set_warehouse_code(warehouse_code_input);
+                            printf("设定为仓库管理员成功!\n");
+                        }
                     } else {
                         printf("密码错误\n\n");
                     }
@@ -923,7 +949,7 @@ void s_vision_system(void)
                     char real_password[WMS_PASSWORD_LEN];
                     user_encipher(real_password, input);
                     if (str_cmp(password, real_password) == 0) {
-                        user_login();
+                        user_login(NULL);
                         user = USR_AUDITOR;
                         printf("设定为审核员成功\n\n");
                     } else {
@@ -937,10 +963,10 @@ void s_vision_system(void)
                     system("cls");
                     printf("输入 <- 返回\n\n");
                     char name[WMS_NAME_LEN];
-                    char warehouse_code[WMS_CODE_LEN];
+                    char warehouse_code_input[WMS_CODE_LEN];
                     VISION_INPUT(name, WMS_BACK, "\n输入仓库管理员姓名:")
-                    VISION_INPUT(warehouse_code, WMS_BACK, "\n输入仓库编号:")
-                    str_format(input, WMS_INPUT_CAP, "申请仓库管理员进行登入,%s,%s", name, warehouse_code);
+                    VISION_INPUT(warehouse_code_input, WMS_BACK, "\n输入仓库编号:")
+                    str_format(input, WMS_INPUT_CAP, "申请仓库管理员进行登入,%s,%s", name, warehouse_code_input);
                     char real_password[WMS_PASSWORD_LEN];
                     user_encipher(real_password, input);
                     printf("密码为:\n%s\n\n", real_password);

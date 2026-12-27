@@ -31,7 +31,6 @@
  */
 int bak_create(void)
 {
-    WMS_ONLY_ADMIN
     time_t t_now = time(NULL);
     if (t_now == (time_t) - 1) {
         // time() 无法从系统取得当前时间，返回 (time_t)-1
@@ -65,7 +64,6 @@ int bak_create(void)
  */
 int bak_list(void)
 {
-    WMS_ONLY_ADMIN
     system("echo 备份列表 > .\\temp\\dir_temp.csv && dir .\\backup /b >> .\\temp\\dir_temp.csv");
     Table *table = (Table*)malloc(sizeof(Table));
     if (table == NULL) {
@@ -93,7 +91,6 @@ int bak_list(void)
  */
 int bak_remove(const char *backup_file)
 {
-    WMS_ONLY_ADMIN
     if (backup_file == NULL) {
         return ERR_NULL_PTR;
     }
@@ -137,7 +134,6 @@ int bak_remove(const char *backup_file)
  */
 int bak_load(const char *backup_file)
 {
-    WMS_ONLY_ADMIN
     if (backup_file == NULL) {
         return ERR_NULL_PTR;
     }
