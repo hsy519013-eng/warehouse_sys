@@ -38,17 +38,17 @@ enum StockItemCol {
 };
 
 int st_format(char *dest, StockItem *stock);
-int st_add(StockItem *stock);
-int st_remove(int row);
-int st_update(int row, StockItem *stock);
-int st_update_shelved(int row, StockItem *stock);
-int st_list(void);
-int st_search(const char *keywords);
-int st_find(int row);
-int st_search_code(const char *code);
-int st_warn(void);
-int st_scan(const char *src_scan_csvfile, const char *dest_differ_csvfile);
-int st_adjust(const char *dest_differ_csvfile);
+int st_add(StockItem *stock, const char *warehouse_code);
+int st_remove(int row, const char *warehouse_code);
+int st_update(int row, StockItem *stock, const char *warehouse_code);
+int st_update_shelved(int row, StockItem *stock, const char *warehouse_code);
+int st_list(const char *warehouse_code);
+int st_search(const char *keywords, const char *warehouse_code);
+int st_find(int row, const char *warehouse_code);
+int st_search_code(const char *code, const char *warehouse_code);
+int st_warn(const char *warehouse_code);
+int st_scan(const char *src_scan_csvfile, const char *dest_differ_csvfile, const char *warehouse_code);
+int st_adjust(const char *dest_differ_csvfile, const char *warehouse_code);
 
 /*
  * 待定义函数功能
@@ -65,6 +65,8 @@ int st_adjust(const char *dest_differ_csvfile);
  *   st_scan            传入校验 CSV（第一列编号、第二列实际数量），与系统数量核对后在
  *                      temp 下生成 differ.csv（编号,系统数量,实际数量）并打印
  *   st_adjust          按 differ.csv 中的实际数量更新对应商品的系统数量
+ *   warehouse_code     所有带该参数的函数都要求非 NULL（NULL 返回 ERR_NULL_PTR），
+ *                      只对属于该仓库的商品生效；修改/删除时行不属于该仓库返回 ERR_NOT_FOUND
  */
 
 #endif /* WMS_STOCK_H */

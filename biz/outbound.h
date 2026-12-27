@@ -30,14 +30,14 @@ enum OntboundCol {
 };
 
 int ob_format(char *dest, OutboundNote *ob_note);
-int ob_create(OutboundNote *ob_note);
-int ob_remove(int row);
-int ob_update(int row, OutboundNote *ob_note);
-int ob_list(void);
-int ob_list_unchecked(void);
-int ob_search(const char *keywords);
-int ob_find(int row);
-int ob_search_code(const char *code);
+int ob_create(OutboundNote *ob_note, const char *warehouse_code);
+int ob_remove(int row, const char *warehouse_code);
+int ob_update(int row, OutboundNote *ob_note, const char *warehouse_code);
+int ob_list(const char *warehouse_code);
+int ob_list_unchecked(const char *warehouse_code);
+int ob_search(const char *keywords, const char *warehouse_code);
+int ob_find(int row, const char *warehouse_code);
+int ob_search_code(const char *code, const char *warehouse_code);
 
 /*
  * 待定义函数功能
@@ -50,6 +50,9 @@ int ob_search_code(const char *code);
  *   ob_search          按关键字在各列做子串匹配并打印出库记录
  *   ob_find            按数据行下标查看一条出库记录
  *   ob_search_code     按出库单号精确查找一条出库记录
+ *   warehouse_code          除 ob_format 外均带该参数：为 NULL 表示不限制仓库（输出全部）；
+ *                           非 NULL 只处理属于该仓库的记录；修改/删除/查询时行不属于该仓库
+ *                           返回 ERR_NOT_FOUND
  */
 
 #endif /* WMS_OUTBOUND_H */

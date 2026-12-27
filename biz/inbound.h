@@ -32,14 +32,14 @@ enum InboundCol {
 };
 
 int ib_format(char *dest, InboundNote *ib_note);
-int ib_create(InboundNote *ib_note);
-int ib_remove(int row);
-int ib_update(int row, InboundNote *ib_note);
-int ib_list(void);
-int ib_list_unchecked(void);
-int ib_search(const char *keywords);
-int ib_find(int row);
-int ib_search_code(const char *code);
+int ib_create(InboundNote *ib_note, const char *warehouse_code);
+int ib_remove(int row, const char *warehouse_code);
+int ib_update(int row, InboundNote *ib_note, const char *warehouse_code);
+int ib_list(const char *warehouse_code);
+int ib_list_unchecked(const char *warehouse_code);
+int ib_search(const char *keywords, const char *warehouse_code);
+int ib_find(int row, const char *warehouse_code);
+int ib_search_code(const char *code, const char *warehouse_code);
 
 /*
  * 待定义函数功能
@@ -52,6 +52,9 @@ int ib_search_code(const char *code);
  *   ib_search          按关键字在各列做子串匹配并打印入库记录
  *   ib_find            按数据行下标查看一条入库记录
  *   ib_search_code     按入库单号精确查找一条入库记录
+ *   warehouse_code          除 ib_format 外均带该参数：为 NULL 表示不限制仓库（输出全部）；
+ *                           非 NULL 只处理属于该仓库的记录；修改/删除/查询时行不属于该仓库
+ *                           返回 ERR_NOT_FOUND
  */
 
 #endif /* WMS_INBOUND_H */
