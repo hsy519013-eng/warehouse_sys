@@ -69,7 +69,9 @@ int main(int argc, char *argv[])
  *          --list/--add/--remove/--change，并额外提供 --warehouse（缩写 -w，所有身份可用，
  *          查看当前仓库，非仓库管理员 warehouse_code 为 NULL 时输出"全部仓库"）；
  *          -ib/-ob 支持 --help 与 --list/--add/--remove/--change/--check（--check 缩写 -C，
- *          可接多个订单编号）；-bk 支持 --help 与 --list/--save/--remove/--load；
+ *          可接多个订单编号）；-s 仅仓库管理员可用，支持 --list（-a/-s/-e）、--add、
+ *          --remove、--change、--check（-C，可带 -c 核对并修改）、--shelf（-s，--on/--off
+ *          后接多个商品编号）；-bk 支持 --help 与 --list/--save/--remove/--load；
  *          -u 支持 --help 与 --setadmin/--setkeeper/--setauditor/--setguest/
  *          --getkeeper/--getauditor/--status；-wh（除 --warehouse）、-bk 整组仅管理员可用，
  *          -u 的 --set* 与 --status 所有身份可用，--getkeeper/--getauditor 仅管理员可用；
@@ -91,6 +93,7 @@ void s_console_parse(int argc, char *argv[])
         printf("-wh                     仓库信息管理\n");
         printf("-ib                     入库订单管理\n");
         printf("-ob                     出库订单管理\n");
+        printf("-s                      库存信息管理\n");
         printf("-bk                     仓库备份管理\n");
         printf("-u                      用户权限管理\n");
     } else if (argc == 2 && str_cmp(argv[1], "--visionable") == 0) {
@@ -824,6 +827,234 @@ void s_console_parse(int argc, char *argv[])
                         printf("出库订单 %s 审核成功\n", argv[i]);
                     }
                 }
+            }
+        } else {
+            printf("参数错误\n");
+        }
+    } else if (str_cmp(argv[1], "-s") == 0) {
+        if (user != USR_KEEPER || warehouse_code == NULL) {
+            printf("权限不足\n");
+            return;
+        }
+        if (argc == 2) {
+            printf("缺少参数, 输入--help查看帮助文档\n");
+        } else if (str_cmp(argv[2], "--help") == 0) {
+            if (argc != 3) {
+                printf("参数错误\n");
+            } else {
+                printf("--list                      列出库存信息\n");
+                printf("--add                       添加库存商品\n");
+                printf("--remove                    删除库存商品\n");
+                printf("--change                    更改库存商品信息\n");
+                printf("--check                     核对库存信息\n");
+                printf("--shelf                     商品上架/下架\n");
+                printf("\n分别可以缩写成 -l -a -r -c -C -s\n");
+            }
+        } else if (str_cmp(argv[2], "--list") == 0 || str_cmp(argv[2], "-l") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("-a           查看全部商品\n");
+                printf("-s [关键字]  查看含关键词的商品\n");
+                printf("-e           查看超上下限的预警商品\n");
+            } else if (str_cmp(argv[3], "-a") == 0) {
+                st_list(warehouse_code);
+            } else if (str_cmp(argv[3], "-s") == 0) {
+                if (argc < 5) {
+                    printf("缺少参数\n");
+                    printf("-s [关键字]  查看含关键词的商品\n");
+                } else {
+                    st_search(argv[4], warehouse_code);
+                }
+            } else if (str_cmp(argv[3], "-e") == 0) {
+                st_warn(warehouse_code);
+            } else {
+                printf("参数错误\n");
+                printf("-a           查看全部商品\n");
+                printf("-s [关键字]  查看含关键词的商品\n");
+                printf("-e           查看超上下限的预警商品\n");
+            }
+        } else if (str_cmp(argv[2], "--add") == 0 || str_cmp(argv[2], "-a") == 0) {
+            StockItem stock;
+            if (argc < 12) {
+                printf("缺少参数\n");
+                printf("[商品编号] [商品名称] [商品规格] [商品数量] [预警下限] [预警上限] [商品成本] [商品单价] [商品位置]\n");
+            } else if (st_search_code(argv[3], warehouse_code) != -1) {
+                printf("商品已存在\n");
+            } else if (!num_is_int(argv[6])) {
+                printf("参数错误: 数量非数字\n");
+            } else if (!num_is_int(argv[7])) {
+                printf("参数错误: 预警下限非数字\n");
+            } else if (!num_is_int(argv[8])) {
+                printf("参数错误: 预警上限非数字\n");
+            } else if (!num_is_int(argv[9])) {
+                printf("参数错误: 成本非数字\n");
+            } else if (!num_is_int(argv[10])) {
+                printf("参数错误: 单价非数字\n");
+            } else {
+                str_copy(stock.code, argv[3], 0, -1);
+                str_copy(stock.name, argv[4], 0, -1);
+                str_copy(stock.specification, argv[5], 0, -1);
+                num_parse_int(argv[6], &stock.quantity);
+                num_parse_int(argv[7], &stock.low_limit);
+                num_parse_int(argv[8], &stock.high_limit);
+                num_parse_int(argv[9], &stock.purchase_price);
+                num_parse_int(argv[10], &stock.selling_price);
+                str_copy(stock.location, argv[11], 0, -1);
+                stock.is_shelved = 0;
+                st_add(&stock, warehouse_code);
+                printf("录入完毕!\n");
+                st_find(st_search_code(stock.code, warehouse_code), warehouse_code);
+            }
+        } else if (str_cmp(argv[2], "--remove") == 0 || str_cmp(argv[2], "-r") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[商品编号]\n");
+            } else {
+                int row = st_search_code(argv[3], warehouse_code);
+                if (row < 0) {
+                    printf("商品不存在\n");
+                } else {
+                    st_remove(row, warehouse_code);
+                    printf("删除完毕!\n");
+                }
+            }
+        } else if (str_cmp(argv[2], "--change") == 0 || str_cmp(argv[2], "-c") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("第一个参数:[商品编号]\n");
+                printf("后面每两个参数为一组:\n");
+                printf("[-字段名] [新值]\n");
+                printf("字段名可选: -name -specification -quantity -low_limit -high_limit -purchase_price -selling_price -location\n");
+            } else if ((argc - 4) % 2 != 0) {
+                printf("缺少参数\n");
+                printf("字段 %s 缺少新值\n", argv[argc - 1]);
+                printf("字段名可选: -name -specification -quantity -low_limit -high_limit -purchase_price -selling_price -location\n");
+            } else {
+                int row = st_search_code(argv[3], warehouse_code);
+                if (row < 0) {
+                    printf("商品不存在\n");
+                } else {
+                    Table *p_table = (Table*)malloc(sizeof(Table));
+                    StockItem stock;
+                    int valid = 1;
+                    csv_load(p_table, WMS_SIFILE_PATH);
+                    str_copy(stock.code, p_table->td[row][ST_CODE], 0, -1);
+                    str_copy(stock.name, p_table->td[row][ST_NAME], 0, -1);
+                    str_copy(stock.specification, p_table->td[row][ST_SPECIFICATION], 0, -1);
+                    num_parse_int(p_table->td[row][ST_QUANTITY], &stock.quantity);
+                    num_parse_int(p_table->td[row][ST_LOW_LIMIT], &stock.low_limit);
+                    num_parse_int(p_table->td[row][ST_HIGH_LIMIT], &stock.high_limit);
+                    num_parse_int(p_table->td[row][ST_PURCHASE_PRICE], &stock.purchase_price);
+                    num_parse_int(p_table->td[row][ST_SELLING_PRICE], &stock.selling_price);
+                    str_copy(stock.warehouse_code, p_table->td[row][ST_WAREHOUSE_CODE], 0, -1);
+                    str_copy(stock.location, p_table->td[row][ST_LOCATION], 0, -1);
+                    num_parse_int(p_table->td[row][ST_IS_SHELVED], &stock.is_shelved);
+                    csv_free(&p_table);
+                    for (int i = 4; i + 1 < argc; i += 2) {
+                        if (str_cmp(argv[i], "-name") == 0) {
+                            str_copy(stock.name, argv[i + 1], 0, -1);
+                        } else if (str_cmp(argv[i], "-specification") == 0) {
+                            str_copy(stock.specification, argv[i + 1], 0, -1);
+                        } else if (str_cmp(argv[i], "-quantity") == 0) {
+                            if (!num_is_int(argv[i + 1])) {
+                                printf("参数错误: 数量非数字\n");
+                                valid = 0;
+                                break;
+                            }
+                            num_parse_int(argv[i + 1], &stock.quantity);
+                        } else if (str_cmp(argv[i], "-low_limit") == 0) {
+                            if (!num_is_int(argv[i + 1])) {
+                                printf("参数错误: 预警下限非数字\n");
+                                valid = 0;
+                                break;
+                            }
+                            num_parse_int(argv[i + 1], &stock.low_limit);
+                        } else if (str_cmp(argv[i], "-high_limit") == 0) {
+                            if (!num_is_int(argv[i + 1])) {
+                                printf("参数错误: 预警上限非数字\n");
+                                valid = 0;
+                                break;
+                            }
+                            num_parse_int(argv[i + 1], &stock.high_limit);
+                        } else if (str_cmp(argv[i], "-purchase_price") == 0) {
+                            if (!num_is_int(argv[i + 1])) {
+                                printf("参数错误: 成本非数字\n");
+                                valid = 0;
+                                break;
+                            }
+                            num_parse_int(argv[i + 1], &stock.purchase_price);
+                        } else if (str_cmp(argv[i], "-selling_price") == 0) {
+                            if (!num_is_int(argv[i + 1])) {
+                                printf("参数错误: 单价非数字\n");
+                                valid = 0;
+                                break;
+                            }
+                            num_parse_int(argv[i + 1], &stock.selling_price);
+                        } else if (str_cmp(argv[i], "-location") == 0) {
+                            str_copy(stock.location, argv[i + 1], 0, -1);
+                        } else {
+                            printf("参数错误: 未知字段 %s\n", argv[i]);
+                            valid = 0;
+                            break;
+                        }
+                    }
+                    if (valid) {
+                        st_update(row, &stock, warehouse_code);
+                        printf("更改完毕!\n");
+                        st_find(row, warehouse_code);
+                    }
+                }
+            }
+        } else if (str_cmp(argv[2], "--check") == 0 || str_cmp(argv[2], "-C") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[文件路径]        核对库存信息\n");
+                printf("-c [文件路径]     核对并修改库存信息\n");
+            } else if (str_cmp(argv[3], "-c") == 0) {
+                if (argc < 5) {
+                    printf("缺少参数\n");
+                    printf("--check [文件路径]        核对库存信息\n");
+                    printf("--check -c [文件路径]     核对并修改库存信息\n");
+                } else if (st_scan(argv[4], "temp/differ.csv", warehouse_code) != ERR_OK) {
+                    printf("读取文件失败\n");
+                } else if (st_adjust("temp/differ.csv", warehouse_code) != ERR_OK) {
+                    printf("更新失败\n");
+                } else {
+                    printf("\n核对并更新完毕!\n");
+                }
+            } else if (argc != 4) {
+                printf("参数错误\n");
+                printf("--check [文件路径]        核对库存信息\n");
+                printf("--check -c [文件路径]     核对并修改库存信息\n");
+            } else if (st_scan(argv[3], "temp/differ.csv", warehouse_code) != ERR_OK) {
+                printf("核对失败\n");
+            } else {
+                printf("\n核对完毕, 差异已保存至 temp/differ.csv\n");
+            }
+        } else if (str_cmp(argv[2], "--shelf") == 0 || str_cmp(argv[2], "-s") == 0) {
+            if (argc < 5) {
+                printf("缺少参数\n");
+                printf("--on [商品编号1] [商品编号2] ...   上架商品\n");
+                printf("--off [商品编号1] [商品编号2] ...  下架商品\n");
+            } else if (str_cmp(argv[3], "--on") == 0 || str_cmp(argv[3], "--off") == 0) {
+                int shelf_state = (str_cmp(argv[3], "--on") == 0) ? 1 : 0;
+                const char *shelf_action = (shelf_state == 1) ? "上架" : "下架";
+                for (int i = 4; i < argc; i++) {
+                    int row = st_search_code(argv[i], warehouse_code);
+                    StockItem stock;
+                    stock.is_shelved = shelf_state;
+                    if (row < 0) {
+                        printf("商品 %s %s失败(不存在或不在当前仓库)\n", argv[i], shelf_action);
+                    } else if (st_update_shelved(row, &stock, warehouse_code) != ERR_OK) {
+                        printf("商品 %s %s失败\n", argv[i], shelf_action);
+                    } else {
+                        printf("商品 %s %s成功\n", argv[i], shelf_action);
+                    }
+                }
+            } else {
+                printf("参数错误\n");
+                printf("--on [商品编号1] [商品编号2] ...   上架商品\n");
+                printf("--off [商品编号1] [商品编号2] ...  下架商品\n");
             }
         } else {
             printf("参数错误\n");
