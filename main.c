@@ -40,6 +40,21 @@ static void s_vision_input(char *input, int size, const char *prompt);
 static void s_set_warehouse_code(const char *new_code);
 static void s_vision_system(void);
 
+static int s_is_admin(void)
+{
+    return user == USR_ADMIN;
+}
+
+static int s_is_staff(void)
+{
+    return user == USR_ADMIN || user == USR_KEEPER || user == USR_AUDITOR;
+}
+
+static int s_is_admin_or_keeper(void)
+{
+    return user == USR_ADMIN || user == USR_KEEPER;
+}
+
 /**
  * @brief  程序入口：初始化日志，把命令行参数交给 s_console_parse 分发，结束时关闭日志。
  * @param[in]  argc  命令行参数个数
@@ -64,19 +79,16 @@ int main(int argc, char *argv[])
  * @param[in]  argv  命令行参数数组，argv[0] 为程序名，argv[1] 起为实际参数
  * @return  无；命令执行结果直接打印到控制台，参数缺失或非法时打印对应提示后返回
  * @note    参数解析、提示文案与调用编排都在本函数，数据读写委托给 wh_*、ib_*、ob_*、
- *          bak_*、user_*；--test 为空分支（占位）；-wh 支持 --help 与
- *          --list/--add/--remove/--change，并额外提供 --warehouse（缩写 -w，所有身份可用，
- *          查看当前仓库，非仓库管理员 warehouse_code 为 NULL 时输出"全部仓库"）；
- *          -ib/-ob 支持 --help 与 --list/--add/--remove/--change/--check（--check 缩写 -C，
- *          可接多个订单编号）；-s 仅仓库管理员可用，支持 --list（-a/-s/-e）、--add、
- *          --remove、--change、--check（-C，可带 -c 核对并修改）、--shelf（-s，--on/--off
- *          后接多个商品编号）；-rp 仅仓库管理员可用（且需已设置当前仓库），支持 --help 与
- *          --stock、--order [开始日期] [结束日期]、--goods [开始日期] [结束日期]
- *          （以当前仓库调用 rp_* 打印库存/订单/商品报表，日期格式 YYYY-MM-DD）；-bk 支持
- *          --help 与 --list/--save/--remove/--load；
- *          -u 支持 --help 与 --setadmin/--setkeeper/--setauditor/--setguest/
- *          --getkeeper/--getauditor/--status；-wh（除 --warehouse）、-bk 整组仅管理员可用，
- *          -u 的 --set* 与 --status 所有身份可用，--getkeeper/--getauditor 仅管理员可用；
+ *          bak_*、user_*；--test 进入可视化。权限规则：--version/--help/--visionable/--test、
+ *          -u 的 --help/--status/--set*、-ib/-ob 的 --help/--add 全部身份可用；
+ *          -wh 的 --warehouse/-w，-ib/-ob 的 --list/--remove/--change/--check，-s 的 --help/
+ *          --list/--check（不带 -c）与 -rp 整组，限管理员、仓库管理员、仓库审核员；
+ *          -wh 其余子命令、-bk 整组、-u 的 --getkeeper/--getauditor 仅管理员；
+ *          -s 的 --add/--remove/--change/--check -c/--shelf 仅管理员与仓库管理员。
+ *          -wh 新增 --nowcode [仓库编码]（仅管理员，修改并保存管理员当前仓库）；
+ *          -u 的 --setauditor [姓名] [仓库编码] [密码]、--getauditor [姓名] [仓库编码]
+ *          要求仓库审核员绑定仓库。仓库管理员、仓库审核员、设置过当前仓库的管理员才有
+ *          仓库编号；-s/-rp 无仓库时提示先设置（管理员可用 -wh --nowcode 设置）。
  *          无权限打印"权限不足"；缺参打印"缺少参数"，参数非法打印"参数错误"，两者分开提示。
  */
 void s_console_parse(int argc, char *argv[])
@@ -103,6 +115,10 @@ void s_console_parse(int argc, char *argv[])
         s_vision_system();
     } else if (str_cmp(argv[1], "-wh") == 0) {
         if (argc >= 3 && (str_cmp(argv[2], "--warehouse") == 0 || str_cmp(argv[2], "-w") == 0)) {
+            if (!s_is_staff()) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc != 3) {
                 printf("参数错误\n");
             } else if (warehouse_code == NULL) {
@@ -127,7 +143,24 @@ void s_console_parse(int argc, char *argv[])
                 printf("--remove                    删除仓库\n");
                 printf("--change                    更改仓库信息\n");
                 printf("--warehouse                 查看当前仓库\n");
-                printf("\n分别可以缩写成 -l -a -r -c -w\n");
+                printf("--nowcode [仓库编码]        修改当前仓库\n");
+                printf("\n其中 --list/--add/--remove/--change/--warehouse 可缩写成 -l -a -r -c -w\n");
+            }
+        } else if (str_cmp(argv[2], "--nowcode") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[仓库编码]\n");
+            } else if (argc > 4) {
+                printf("参数错误\n");
+            } else if (wh_search_code(argv[3]) < 0) {
+                printf("仓库不存在\n");
+            } else {
+                s_set_warehouse_code(argv[3]);
+                if (user_login(warehouse_code) != ERR_OK) {
+                    printf("修改失败\n");
+                } else {
+                    printf("当前仓库已修改为: %s\n", warehouse_code);
+                }
             }
         } else if (str_cmp(argv[2], "--list") == 0 || str_cmp(argv[2], "-l") == 0) {
             if (argc < 4) {
@@ -345,10 +378,10 @@ void s_console_parse(int argc, char *argv[])
             } else {
                 printf("--setadmin [密码]                          设置为管理员\n");
                 printf("--setkeeper [姓名] [仓库编号] [密码]       设置为仓库管理员\n");
-                printf("--setauditor [姓名] [密码]                 设置为审核员\n");
+                printf("--setauditor [姓名] [仓库编号] [密码]      设置为仓库审核员\n");
                 printf("--setguest                                 设置为访客\n");
                 printf("--getkeeper [姓名] [仓库编号]              查看仓库管理员密码\n");
-                printf("--getauditor [姓名]                        查看审核员密码\n");
+                printf("--getauditor [姓名] [仓库编号]             查看仓库审核员密码\n");
                 printf("--status                                   查看当前身份\n");
             }
         } else if (str_cmp(argv[2], "--status") == 0) {
@@ -363,7 +396,7 @@ void s_console_parse(int argc, char *argv[])
                     printf("当前身份: 仓库管理员\n");
                     break;
                 case USR_AUDITOR:
-                    printf("当前身份: 审核员\n");
+                    printf("当前身份: 仓库审核员\n");
                     break;
                 case USR_GUEST:
                     printf("当前身份: 访客\n");
@@ -382,7 +415,7 @@ void s_console_parse(int argc, char *argv[])
                 user_encipher(real_password, "我要申请管理员进行登入,请给我adminkey");
                 if (str_cmp(argv[3], real_password) == 0) {
                     user = USR_ADMIN;
-                    user_login(NULL);
+                    user_login(warehouse_code);
                     printf("设定为管理员成功!\n");
                 } else {
                     printf("密码错误\n");
@@ -411,18 +444,23 @@ void s_console_parse(int argc, char *argv[])
                 }
             }
         } else if (str_cmp(argv[2], "--setauditor") == 0) {
-            if (argc < 5) {
+            if (argc < 6) {
                 printf("缺少参数\n");
-                printf("[姓名] [密码]\n");
+                printf("[姓名] [仓库编号] [密码]\n");
             } else {
                 char plaintext[WMS_INPUT_CAP];
                 char real_password[WMS_INPUT_CAP];
-                str_format(plaintext, WMS_INPUT_CAP, "申请审核员进行登入,%s", argv[3]);
+                str_format(plaintext, WMS_INPUT_CAP, "申请仓库审核员进行登入,%s,%s", argv[3], argv[4]);
                 user_encipher(real_password, plaintext);
-                if (str_cmp(argv[4], real_password) == 0) {
+                if (str_cmp(argv[5], real_password) == 0) {
                     user = USR_AUDITOR;
-                    user_login(NULL);
-                    printf("设定为审核员成功!\n");
+                    if (user_login(argv[4]) == ERR_INVALID_ARG) {
+                        user = USR_GUEST;
+                        printf("仓库不存在!\n");
+                    } else {
+                        s_set_warehouse_code(argv[4]);
+                        printf("设定为仓库审核员成功!\n");
+                    }
                 } else {
                     printf("密码错误\n");
                 }
@@ -451,13 +489,13 @@ void s_console_parse(int argc, char *argv[])
                 printf("权限不足\n");
                 return;
             }
-            if (argc < 4) {
+            if (argc < 5) {
                 printf("缺少参数\n");
-                printf("[姓名]\n");
+                printf("[姓名] [仓库编号]\n");
             } else {
                 char plaintext[WMS_INPUT_CAP];
                 char real_password[WMS_INPUT_CAP];
-                str_format(plaintext, WMS_INPUT_CAP, "申请审核员进行登入,%s", argv[3]);
+                str_format(plaintext, WMS_INPUT_CAP, "申请仓库审核员进行登入,%s,%s", argv[3], argv[4]);
                 user_encipher(real_password, plaintext);
                 printf("密码为:\n%s\n", real_password);
             }
@@ -479,6 +517,10 @@ void s_console_parse(int argc, char *argv[])
                 printf("\n分别可以缩写成 -l -a -r -c -C\n");
             }
         } else if (str_cmp(argv[2], "--list") == 0 || str_cmp(argv[2], "-l") == 0) {
+            if (!s_is_staff()) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc < 4) {
                 printf("缺少参数\n");
                 printf("-a           查看全部入库记录\n");
@@ -536,6 +578,10 @@ void s_console_parse(int argc, char *argv[])
                 ib_find(ib_search_code(ib_note.code, warehouse_code), warehouse_code);
             }
         } else if (str_cmp(argv[2], "--remove") == 0 || str_cmp(argv[2], "-r") == 0) {
+            if (!s_is_staff()) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc < 4) {
                 printf("缺少参数\n");
                 printf("[订单编号]\n");
@@ -549,6 +595,10 @@ void s_console_parse(int argc, char *argv[])
                 }
             }
         } else if (str_cmp(argv[2], "--change") == 0 || str_cmp(argv[2], "-c") == 0) {
+            if (!s_is_staff()) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc < 4) {
                 printf("缺少参数\n");
                 printf("第一个参数:[订单编号]\n");
@@ -629,6 +679,10 @@ void s_console_parse(int argc, char *argv[])
                 }
             }
         } else if (str_cmp(argv[2], "--check") == 0 || str_cmp(argv[2], "-C") == 0) {
+            if (!s_is_staff()) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc < 4) {
                 printf("缺少参数\n");
                 printf("[订单编号1] [订单编号2] ...\n");
@@ -662,6 +716,10 @@ void s_console_parse(int argc, char *argv[])
                 printf("\n分别可以缩写成 -l -a -r -c -C\n");
             }
         } else if (str_cmp(argv[2], "--list") == 0 || str_cmp(argv[2], "-l") == 0) {
+            if (!s_is_staff()) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc < 4) {
                 printf("缺少参数\n");
                 printf("-a           查看全部出库记录\n");
@@ -720,6 +778,10 @@ void s_console_parse(int argc, char *argv[])
                 ob_find(ob_search_code(ob_note.code, warehouse_code), warehouse_code);
             }
         } else if (str_cmp(argv[2], "--remove") == 0 || str_cmp(argv[2], "-r") == 0) {
+            if (!s_is_staff()) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc < 4) {
                 printf("缺少参数\n");
                 printf("[订单编号]\n");
@@ -733,6 +795,10 @@ void s_console_parse(int argc, char *argv[])
                 }
             }
         } else if (str_cmp(argv[2], "--change") == 0 || str_cmp(argv[2], "-c") == 0) {
+            if (!s_is_staff()) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc < 4) {
                 printf("缺少参数\n");
                 printf("第一个参数:[订单编号]\n");
@@ -816,6 +882,10 @@ void s_console_parse(int argc, char *argv[])
                 }
             }
         } else if (str_cmp(argv[2], "--check") == 0 || str_cmp(argv[2], "-C") == 0) {
+            if (!s_is_staff()) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc < 4) {
                 printf("缺少参数\n");
                 printf("[订单编号1] [订单编号2] ...\n");
@@ -835,7 +905,7 @@ void s_console_parse(int argc, char *argv[])
             printf("参数错误\n");
         }
     } else if (str_cmp(argv[1], "-s") == 0) {
-        if (user != USR_KEEPER || warehouse_code == NULL) {
+        if (!s_is_staff()) {
             printf("权限不足\n");
             return;
         }
@@ -853,6 +923,8 @@ void s_console_parse(int argc, char *argv[])
                 printf("--shelf                     商品上架/下架\n");
                 printf("\n分别可以缩写成 -l -a -r -c -C -s\n");
             }
+        } else if (warehouse_code == NULL) {
+            printf("请先设置当前仓库, 可使用 -wh --nowcode [仓库编码] 设置\n");
         } else if (str_cmp(argv[2], "--list") == 0 || str_cmp(argv[2], "-l") == 0) {
             if (argc < 4) {
                 printf("缺少参数\n");
@@ -877,6 +949,10 @@ void s_console_parse(int argc, char *argv[])
                 printf("-e           查看超上下限的预警商品\n");
             }
         } else if (str_cmp(argv[2], "--add") == 0 || str_cmp(argv[2], "-a") == 0) {
+            if (!s_is_admin_or_keeper()) {
+                printf("权限不足\n");
+                return;
+            }
             StockItem stock;
             if (argc < 12) {
                 printf("缺少参数\n");
@@ -909,6 +985,10 @@ void s_console_parse(int argc, char *argv[])
                 st_find(st_search_code(stock.code, warehouse_code), warehouse_code);
             }
         } else if (str_cmp(argv[2], "--remove") == 0 || str_cmp(argv[2], "-r") == 0) {
+            if (!s_is_admin_or_keeper()) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc < 4) {
                 printf("缺少参数\n");
                 printf("[商品编号]\n");
@@ -922,6 +1002,10 @@ void s_console_parse(int argc, char *argv[])
                 }
             }
         } else if (str_cmp(argv[2], "--change") == 0 || str_cmp(argv[2], "-c") == 0) {
+            if (!s_is_admin_or_keeper()) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc < 4) {
                 printf("缺少参数\n");
                 printf("第一个参数:[商品编号]\n");
@@ -1009,6 +1093,10 @@ void s_console_parse(int argc, char *argv[])
                 }
             }
         } else if (str_cmp(argv[2], "--check") == 0 || str_cmp(argv[2], "-C") == 0) {
+            if (argc >= 4 && str_cmp(argv[3], "-c") == 0 && !s_is_admin_or_keeper()) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc < 4) {
                 printf("缺少参数\n");
                 printf("[文件路径]        核对库存信息\n");
@@ -1035,6 +1123,10 @@ void s_console_parse(int argc, char *argv[])
                 printf("\n核对完毕, 差异已保存至 temp/differ.csv\n");
             }
         } else if (str_cmp(argv[2], "--shelf") == 0 || str_cmp(argv[2], "-s") == 0) {
+            if (!s_is_admin_or_keeper()) {
+                printf("权限不足\n");
+                return;
+            }
             if (argc < 5) {
                 printf("缺少参数\n");
                 printf("--on [商品编号1] [商品编号2] ...   上架商品\n");
@@ -1063,7 +1155,7 @@ void s_console_parse(int argc, char *argv[])
             printf("参数错误\n");
         }
     } else if (str_cmp(argv[1], "-rp") == 0) {
-        if (user != USR_KEEPER || warehouse_code == NULL) {
+        if (!s_is_staff()) {
             printf("权限不足\n");
             return;
         }
@@ -1078,6 +1170,8 @@ void s_console_parse(int argc, char *argv[])
                 printf("--goods [开始日期] [结束日期]   商品报表\n");
                 printf("\n日期格式为 YYYY-MM-DD, 统计区间为闭区间, 统计范围均为当前仓库\n");
             }
+        } else if (warehouse_code == NULL) {
+            printf("请先设置当前仓库, 可使用 -wh --nowcode [仓库编码] 设置\n");
         } else if (str_cmp(argv[2], "--stock") == 0) {
             if (argc > 3) {
                 printf("参数错误\n");
@@ -1176,9 +1270,11 @@ if (str_cmp(break_flag, input) == 0) {\
  *          查/搜/增/改/删/设定当前仓库，库存页已接入 1~10（查/搜/超限查询/增/改/删/核对/更新/上架/下架），
  *          入库页已接入 1~6（查/搜/增/改/删/确认未验收），出库页已接入 1~6（查/搜/增/改/删/审核申请），
  *          数据备份页已接入列表/恢复/保存/删除，其余业务页目前只打印菜单并校验序号，
- *          各序号分支为空；主菜单选 1（仓库信息）或 7（数据备份）时仅管理员可进入，
- *          用户页选 5、6（查看仓库管理员/审核员密码）时也仅管理员可执行，其他身份
- *          打印"权限不足"后回到当前页面。
+ *          各序号分支为空；主菜单选 1（仓库信息）或 7（数据备份）仅管理员可进，选 2~5
+ *          （库存/入库/出库/报表）限管理员、仓库管理员、仓库审核员，选 6（用户与权限）
+ *          所有身份可进；库存页选 4~6、8~10（录入/修改/删除/更新/上下架）仅管理员与
+ *          仓库管理员可执行；用户页选 5、6（查看仓库管理员/仓库审核员密码）仅管理员；
+ *          其余身份打印"权限不足"后回到当前页面。
  */
 void s_vision_system(void)
 {
@@ -1198,7 +1294,8 @@ void s_vision_system(void)
                     continue;
                 }
             }
-            if ((code == 1 || code == 7) && user != USR_ADMIN) {
+            if (((code == 1 || code == 7) && !s_is_admin()) ||
+                ((code >= 2 && code <= 5) && !s_is_staff())) {
                 printf("权限不足\n");
                 system("pause");
                 continue;
@@ -1378,6 +1475,7 @@ void s_vision_system(void)
                         continue;
                     } else {
                         s_set_warehouse_code(input);
+                        user_login(warehouse_code);
                         break;
                     }
                 }
@@ -1405,6 +1503,11 @@ void s_vision_system(void)
                     s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
+            }
+            if ((code == 4 || code == 5 || code == 6 || code == 8 || code == 9 || code == 10) && !s_is_admin_or_keeper()) {
+                printf("权限不足\n");
+                system("pause");
+                continue;
             }
             StockItem stock;
             switch (code) {
@@ -2341,7 +2444,7 @@ void s_vision_system(void)
                     // e_aia=MVnHud#Ef!^^ab:`eY+hn#gTRpjirt;
                     if (str_cmp(input, password) == 0) {
                         user = USR_ADMIN;
-                        user_login(NULL);
+                        user_login(warehouse_code);
                         printf("设定为管理员成功\n\n");
                     } else {
                         printf("密码错误\n\n");
@@ -2385,21 +2488,29 @@ void s_vision_system(void)
             case 4:
                 system("cls");
                 if (user == USR_AUDITOR) {
-                    printf("已经是审核员\n\n");
+                    printf("已经是仓库审核员\n\n");
                 } else {
                     system("cls");
                     printf("输入 <- 返回\n\n");
                     char name[WMS_NAME_LEN];
+                    char warehouse_code_input[WMS_CODE_LEN];
                     char password[WMS_PASSWORD_LEN];
-                    VISION_INPUT(name, WMS_BACK, "\n输入审核员姓名:")
-                    VISION_INPUT(password, WMS_BACK, "\n输入审核员密码:")
-                    str_format(input, WMS_INPUT_CAP, "申请审核员进行登入,%s", name);
+                    VISION_INPUT(name, WMS_BACK, "\n输入仓库审核员姓名:")
+                    VISION_INPUT(warehouse_code_input, WMS_BACK, "\n输入仓库编号:")
+                    VISION_INPUT(password, WMS_BACK, "\n输入仓库审核员密码:")
+                    str_format(input, WMS_INPUT_CAP, "申请仓库审核员进行登入,%s,%s", name, warehouse_code_input);
                     char real_password[WMS_PASSWORD_LEN];
                     user_encipher(real_password, input);
                     if (str_cmp(password, real_password) == 0) {
-                        user_login(NULL);
+                        enum USER user_temp = user;
                         user = USR_AUDITOR;
-                        printf("设定为审核员成功\n\n");
+                        if (user_login(warehouse_code_input) == ERR_INVALID_ARG) {
+                            user = user_temp;
+                            printf("仓库不存在!\n");
+                        } else {
+                            s_set_warehouse_code(warehouse_code_input);
+                            printf("设定为仓库审核员成功!\n");
+                        }
                     } else {
                         printf("密码错误\n\n");
                     }
@@ -2426,8 +2537,10 @@ void s_vision_system(void)
                     system("cls");
                     printf("输入 <- 返回\n\n");
                     char name[WMS_NAME_LEN];
-                    VISION_INPUT(name, WMS_BACK, "\n输入审核员姓名:")
-                    str_format(input, WMS_INPUT_CAP, "申请审核员进行登入,%s", name);
+                    char warehouse_code_input[WMS_CODE_LEN];
+                    VISION_INPUT(name, WMS_BACK, "\n输入仓库审核员姓名:")
+                    VISION_INPUT(warehouse_code_input, WMS_BACK, "\n输入仓库编号:")
+                    str_format(input, WMS_INPUT_CAP, "申请仓库审核员进行登入,%s,%s", name, warehouse_code_input);
                     char real_password[WMS_PASSWORD_LEN];
                     user_encipher(real_password, input);
                     printf("密码为:\n%s\n\n", real_password);

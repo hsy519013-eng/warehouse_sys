@@ -37,7 +37,7 @@
  * 待登记枚举值（需求 G 点名的三类角色）
  *   USR_ADMIN     管理员
  *   USR_KEEPER    仓库管理员
- *   USR_AUDITOR   审核员
+ *   USR_AUDITOR   仓库审核员（绑定仓库）
  *   USR_DISABLED  已停用
  */
 
