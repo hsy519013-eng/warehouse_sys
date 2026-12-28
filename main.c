@@ -2177,13 +2177,64 @@ void s_vision_system(void)
                 current_page = MAINPAGE;
                 break;
             case 1:
+                system("cls");
+                rp_print_stock(warehouse_code);
+                system("pause");
                 break;
             case 2:
-                break;
+                {    
+                    system("cls");
+                    Date date_left;
+                    Date date_right;
+                    VISION_INPUT(input, WMS_BACK, "请输入开始日期(YYYY-MM-DD):")
+                    while (1) {
+                        if (date_parse(input, &date_left) != ERR_OK) {
+                            s_vision_input(input, WMS_INPUT_CAP, "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
+                            continue;
+                        } else {
+                            break;
+                        }
+                    }
+                    VISION_INPUT(input, WMS_BACK, "请输入结束日期(YYYY-MM-DD):")
+                    while (1) {
+                        if (date_parse(input, &date_right) != ERR_OK) {
+                            s_vision_input(input, WMS_INPUT_CAP, "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
+                            continue;
+                        } else {
+                            break;
+                        }
+                    }
+                    rp_print_order(warehouse_code, date_left, date_right);
+                    system("pause");
+                    break;
+                }
             case 3:
-                break;
-            case 4:
-                break;
+                {
+                    system("cls");
+                    Date date_left;
+                    Date date_right;
+                    VISION_INPUT(input, WMS_BACK, "请输入开始日期(YYYY-MM-DD):")
+                    while (1) {
+                        if (date_parse(input, &date_left) != ERR_OK) {
+                            s_vision_input(input, WMS_INPUT_CAP, "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
+                            continue;
+                        } else {
+                            break;
+                        }
+                    }
+                    VISION_INPUT(input, WMS_BACK, "请输入结束日期(YYYY-MM-DD):")
+                    while (1) {
+                        if (date_parse(input, &date_right) != ERR_OK) {
+                            s_vision_input(input, WMS_INPUT_CAP, "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
+                            continue;
+                        } else {
+                            break;
+                        }
+                    }
+                    rp_print_goods(warehouse_code, date_left, date_right);
+                    system("pause");
+                    break;
+                }
             default:
                 break;
             }
