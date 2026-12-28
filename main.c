@@ -26,7 +26,6 @@
 
 #include "biz/cfg.h"
 #include "biz/inbound.h"
-#include "biz/notice.h"
 #include "biz/outbound.h"
 #include "biz/report.h"
 #include "biz/stock.h"
@@ -1173,11 +1172,11 @@ if (str_cmp(break_flag, input) == 0) {\
 /**
  * @brief  可视化界面主循环：按当前页面打印菜单、读取序号并切换页面。
  * @return  无；主菜单选择 0 时调用 exit(0) 结束进程
- * @note    按当前页面 current_page 区分主菜单与 9 个业务页面；仓库信息页已接入
+ * @note    按当前页面 current_page 区分主菜单与 7 个业务页面；仓库信息页已接入
  *          查/搜/增/改/删/设定当前仓库，库存页已接入 1~10（查/搜/超限查询/增/改/删/核对/更新/上架/下架），
  *          入库页已接入 1~6（查/搜/增/改/删/确认未验收），出库页已接入 1~6（查/搜/增/改/删/审核申请），
  *          数据备份页已接入列表/恢复/保存/删除，其余业务页目前只打印菜单并校验序号，
- *          各序号分支为空；主菜单选 1（仓库信息）或 8（数据备份）时仅管理员可进入，
+ *          各序号分支为空；主菜单选 1（仓库信息）或 7（数据备份）时仅管理员可进入，
  *          用户页选 5、6（查看仓库管理员/审核员密码）时也仅管理员可执行，其他身份
  *          打印"权限不足"后回到当前页面。
  */
@@ -1192,14 +1191,14 @@ void s_vision_system(void)
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
-                if (rc == ERR_OK && code >= 0 && code <= 9) {
+                if (rc == ERR_OK && code >= 0 && code <= 7) {
                     break;
                 } else {
                     s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
-            if ((code == 1 || code == 8) && user != USR_ADMIN) {
+            if ((code == 1 || code == 7) && user != USR_ADMIN) {
                 printf("权限不足\n");
                 system("pause");
                 continue;
@@ -1228,9 +1227,6 @@ void s_vision_system(void)
                 break;
             case 7:
                 current_page = BACKUPPAGE;
-                break;
-            case 8:
-                current_page = NOTICEPAGE;
                 break;
             default:
                 break;
@@ -2497,31 +2493,6 @@ void s_vision_system(void)
                     printf("删除失败\n");
                 }
                 system("pause");
-                break;
-            default:
-                break;
-            }
-        } else if (current_page == NOTICEPAGE) {
-            menu_print_notice(warehouse_code);
-            char input[WMS_INPUT_CAP];
-            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
-            int code;
-            while (1) {
-                int rc = num_parse_int(input, &code);
-                if (rc == ERR_OK && code >= 0 && code <= 9) {
-                    break;
-                } else {
-                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
-                    continue;
-                }
-            }
-            switch (code) {
-            case 0:
-                current_page = MAINPAGE;
-                break;
-            case 1:
-                break;
-            case 2:
                 break;
             default:
                 break;

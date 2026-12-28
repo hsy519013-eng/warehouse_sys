@@ -24,8 +24,7 @@ enum Page {
     STOCKPAGE = 140,
     REPORTPAGE = 150,
     USERPAGE = 160,
-    BACKUPPAGE = 170,
-    NOTICEPAGE = 180
+    BACKUPPAGE = 170
 };
 
 typedef struct Date {

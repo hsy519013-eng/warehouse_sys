@@ -33,8 +33,7 @@
     ├── outbound.h/.c       需求 E 出库管理          ob_
     ├── report.h/.c         需求 F 报表统计          rp_
     ├── cfg.h/.c            需求 G-2/G-3 参数与备份  cfg_
-    ├── user.h/.c           需求 G-1 用户与角色权限  usr_
-    └── notice.h/.c         需求 H 通知公告          notice_
+    └── user.h/.c           需求 G-1 用户与角色权限  usr_
 ```
 
 ---
@@ -51,7 +50,6 @@
 | `rp_` | 报表 | `biz/report.c` | F | 四类报表，超 600 行按子功能拆 |
 | `cfg_` | 系统参数/备份 | `biz/cfg.c` | G-2 G-3 | 原 `sysconf` 改名 |
 | `usr_` | 用户与权限 | `biz/user.c` | G-1 | 从 `sysconf` 独立 |
-| `notice_` | 通知公告 | `biz/notice.c` | H | 取全名不缩写 |
 | `csv_` `table_` `pager_` `str_` `num_` `log_` `err_` | 公共层 | `common/*.c` | —— | 与业务层不得互相借前缀 |
 | `ERR_` `WMS_` `PERM_` | 域前缀 | 头文件宏与枚举 | —— | **不是模块前缀**，不随模块增减而改 |
 
@@ -100,7 +98,7 @@
    `pick` / `ship` / `shelve` / `push` / `send` 这类具体业务动作，都不在表 10-3 的 22 个
    白名单动词内。处置顺序是固定的：
    a) **能改写成白名单动词的一律改写**：上架 → `ib_commit`，拣货 / 发货 → `ob_commit`，
-      定向推送 → `notice_submit`，查询 → `find` / `list`。这一步不允许跳过。
+      查询 → `find` / `list`。这一步不允许跳过。
    b) **改写后语义会撒谎的，才登记为白名单扩展**，并在变更记录写明「原名 / 拟用名 /
       为何无法改写 / 影响文件」。本骨架中只有 `log_close` 属此类——把「关闭句柄」说成
       `log_save` 会让读者以为在写盘，这比违规更坏。它与 `csv_free` 同性质。
