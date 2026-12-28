@@ -64,13 +64,16 @@ int main(int argc, char *argv[])
  * @param[in]  argc  命令行参数个数
  * @param[in]  argv  命令行参数数组，argv[0] 为程序名，argv[1] 起为实际参数
  * @return  无；命令执行结果直接打印到控制台，参数缺失或非法时打印对应提示后返回
- * @note    参数解析、提示文案与调用编排都在本函数，数据读写委托给 wh_*、bak_*、
- *          user_*；--test 为空分支（占位）；-wh 支持 --help 与 --list/--add/--remove/--change，
- *          -bk 支持 --help 与 --list/--save/--remove/--load；-u 支持 --help 与
- *          --setadmin/--setkeeper/--setauditor/--setguest/--getkeeper/--getauditor/--status；
- *          -wh、-bk 整组仅管理员可用，-u 的 --set* 与 --status 所有身份可用，
- *          --getkeeper/--getauditor 仅管理员可用；无权限打印"权限不足"；
- *          缺参打印"缺少参数"，参数非法打印"参数错误"，两者分开提示。
+ * @note    参数解析、提示文案与调用编排都在本函数，数据读写委托给 wh_*、ib_*、ob_*、
+ *          bak_*、user_*；--test 为空分支（占位）；-wh 支持 --help 与
+ *          --list/--add/--remove/--change，并额外提供 --warehouse（缩写 -w，所有身份可用，
+ *          查看当前仓库，非仓库管理员 warehouse_code 为 NULL 时输出"全部仓库"）；
+ *          -ib/-ob 支持 --help 与 --list/--add/--remove/--change/--check（--check 缩写 -C，
+ *          可接多个订单编号）；-bk 支持 --help 与 --list/--save/--remove/--load；
+ *          -u 支持 --help 与 --setadmin/--setkeeper/--setauditor/--setguest/
+ *          --getkeeper/--getauditor/--status；-wh（除 --warehouse）、-bk 整组仅管理员可用，
+ *          -u 的 --set* 与 --status 所有身份可用，--getkeeper/--getauditor 仅管理员可用；
+ *          无权限打印"权限不足"；缺参打印"缺少参数"，参数非法打印"参数错误"，两者分开提示。
  */
 void s_console_parse(int argc, char *argv[])
 {
@@ -86,11 +89,23 @@ void s_console_parse(int argc, char *argv[])
         printf("--help                  查看帮助\n");
         printf("--visionable            显示可视化界面\n");
         printf("-wh                     仓库信息管理\n");
+        printf("-ib                     入库订单管理\n");
+        printf("-ob                     出库订单管理\n");
         printf("-bk                     仓库备份管理\n");
         printf("-u                      用户权限管理\n");
     } else if (argc == 2 && str_cmp(argv[1], "--visionable") == 0) {
         s_vision_system();
     } else if (str_cmp(argv[1], "-wh") == 0) {
+        if (argc >= 3 && (str_cmp(argv[2], "--warehouse") == 0 || str_cmp(argv[2], "-w") == 0)) {
+            if (argc != 3) {
+                printf("参数错误\n");
+            } else if (warehouse_code == NULL) {
+                printf("当前仓库: 全部仓库\n");
+            } else {
+                printf("当前仓库: %s\n", warehouse_code);
+            }
+            return;
+        }
         if (user != USR_ADMIN) {
             printf("权限不足\n");
             return;
@@ -105,7 +120,8 @@ void s_console_parse(int argc, char *argv[])
                 printf("--add                       添加新仓库\n");
                 printf("--remove                    删除仓库\n");
                 printf("--change                    更改仓库信息\n");
-                printf("\n分别可以缩写成 -l -a -r -c\n");
+                printf("--warehouse                 查看当前仓库\n");
+                printf("\n分别可以缩写成 -l -a -r -c -w\n");
             }
         } else if (str_cmp(argv[2], "--list") == 0 || str_cmp(argv[2], "-l") == 0) {
             if (argc < 4) {
@@ -442,6 +458,376 @@ void s_console_parse(int argc, char *argv[])
         } else {
             printf("参数错误\n");
         }
+    } else if (str_cmp(argv[1], "-ib") == 0) {
+        if (argc == 2) {
+            printf("缺少参数, 输入--help查看帮助文档\n");
+        } else if (str_cmp(argv[2], "--help") == 0) {
+            if (argc != 3) {
+                printf("参数错误\n");
+            } else {
+                printf("--list                      列出入库记录\n");
+                printf("--add                       添加入库记录\n");
+                printf("--remove                    删除入库记录\n");
+                printf("--change                    更改入库记录\n");
+                printf("--check [订单编号...]       审核入库记录\n");
+                printf("\n分别可以缩写成 -l -a -r -c -C\n");
+            }
+        } else if (str_cmp(argv[2], "--list") == 0 || str_cmp(argv[2], "-l") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("-a           查看全部入库记录\n");
+                printf("-s [关键字]  查看含关键词的入库记录\n");
+            } else if (str_cmp(argv[3], "-a") == 0) {
+                ib_list(warehouse_code);
+            } else if (str_cmp(argv[3], "-s") == 0) {
+                if (argc < 5) {
+                    printf("缺少参数\n");
+                    printf("-s [关键字]  查看含关键词的入库记录\n");
+                } else {
+                    ib_search(argv[4], warehouse_code);
+                }
+            } else {
+                printf("参数错误\n");
+                printf("-a           查看全部入库记录\n");
+                printf("-s [关键字]  查看含关键词的入库记录\n");
+            }
+        } else if (str_cmp(argv[2], "--add") == 0 || str_cmp(argv[2], "-a") == 0) {
+            InboundNote ib_note;
+            int need_argc = (warehouse_code == NULL) ? 12 : 11;
+            if (argc < need_argc) {
+                printf("缺少参数\n");
+                printf("[订单编号] [订单日期] [供应商名称] [货物名称] [货物规格] [货物数量] [货物价格] [入库审查员]");
+                if (warehouse_code == NULL) {
+                    printf(" [仓库编号]");
+                }
+                printf("\n");
+            } else if (ib_search_code(argv[3], warehouse_code) != -1) {
+                printf("订单已存在\n");
+            } else if (date_parse(argv[4], &ib_note.date) != ERR_OK) {
+                printf("参数错误: 日期格式错误\n");
+            } else if (!num_is_int(argv[8])) {
+                printf("参数错误: 数量非数字\n");
+            } else if (!num_is_int(argv[9])) {
+                printf("参数错误: 价格非数字\n");
+            } else if (warehouse_code == NULL && wh_search_code(argv[11]) < 0) {
+                printf("仓库不存在\n");
+            } else {
+                str_copy(ib_note.code, argv[3], 0, -1);
+                str_copy(ib_note.supplier, argv[5], 0, -1);
+                str_copy(ib_note.goods.name, argv[6], 0, -1);
+                str_copy(ib_note.goods.specification, argv[7], 0, -1);
+                num_parse_int(argv[8], &ib_note.goods.quantity);
+                num_parse_int(argv[9], &ib_note.goods.price);
+                str_copy(ib_note.manager, argv[10], 0, -1);
+                if (warehouse_code == NULL) {
+                    str_copy(ib_note.warehouse_code, argv[11], 0, -1);
+                } else {
+                    str_copy(ib_note.warehouse_code, warehouse_code, 0, -1);
+                }
+                ib_note.is_checked = 0;
+                ib_create(&ib_note, warehouse_code);
+                printf("录入完毕!\n");
+                ib_find(ib_search_code(ib_note.code, warehouse_code), warehouse_code);
+            }
+        } else if (str_cmp(argv[2], "--remove") == 0 || str_cmp(argv[2], "-r") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[订单编号]\n");
+            } else {
+                int row = ib_search_code(argv[3], warehouse_code);
+                if (row < 0) {
+                    printf("入库订单不存在\n");
+                } else {
+                    ib_remove(row, warehouse_code);
+                    printf("删除完毕!\n");
+                }
+            }
+        } else if (str_cmp(argv[2], "--change") == 0 || str_cmp(argv[2], "-c") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("第一个参数:[订单编号]\n");
+                printf("后面每两个参数为一组:\n");
+                printf("[-字段名] [新值]\n");
+                printf("字段名可选: -date -supplier -name -specification -quantity -price -manager -warehouse\n");
+            } else if ((argc - 4) % 2 != 0) {
+                printf("缺少参数\n");
+                printf("字段 %s 缺少新值\n", argv[argc - 1]);
+                printf("字段名可选: -date -supplier -name -specification -quantity -price -manager -warehouse\n");
+            } else {
+                int row = ib_search_code(argv[3], warehouse_code);
+                if (row < 0) {
+                    printf("入库订单不存在\n");
+                } else {
+                    Table *p_table = (Table*)malloc(sizeof(Table));
+                    InboundNote ib_note;
+                    int valid = 1;
+                    csv_load(p_table, WMS_IBFILE_PATH);
+                    str_copy(ib_note.code, p_table->td[row][IB_CODE], 0, -1);
+                    date_parse(p_table->td[row][IB_DATE], &ib_note.date);
+                    str_copy(ib_note.supplier, p_table->td[row][IB_SUPPLIER], 0, -1);
+                    str_copy(ib_note.goods.name, p_table->td[row][IB_NAME], 0, -1);
+                    str_copy(ib_note.goods.specification, p_table->td[row][IB_SPECIFICATION], 0, -1);
+                    num_parse_int(p_table->td[row][IB_QUANTITY], &ib_note.goods.quantity);
+                    num_parse_int(p_table->td[row][IB_PRICE], &ib_note.goods.price);
+                    str_copy(ib_note.manager, p_table->td[row][IB_MANAGER], 0, -1);
+                    str_copy(ib_note.warehouse_code, p_table->td[row][IB_WAREHOUSE_CODE], 0, -1);
+                    ib_note.is_checked = str_cmp(p_table->td[row][IB_IS_CHECKED], "是") == 0 ? 1 : 0;
+                    csv_free(&p_table);
+                    for (int i = 4; i + 1 < argc; i += 2) {
+                        if (str_cmp(argv[i], "-date") == 0) {
+                            if (date_parse(argv[i + 1], &ib_note.date) != ERR_OK) {
+                                printf("参数错误: 日期格式错误\n");
+                                valid = 0;
+                                break;
+                            }
+                        } else if (str_cmp(argv[i], "-supplier") == 0) {
+                            str_copy(ib_note.supplier, argv[i + 1], 0, -1);
+                        } else if (str_cmp(argv[i], "-name") == 0) {
+                            str_copy(ib_note.goods.name, argv[i + 1], 0, -1);
+                        } else if (str_cmp(argv[i], "-specification") == 0) {
+                            str_copy(ib_note.goods.specification, argv[i + 1], 0, -1);
+                        } else if (str_cmp(argv[i], "-quantity") == 0) {
+                            if (!num_is_int(argv[i + 1])) {
+                                printf("参数错误: 数量非数字\n");
+                                valid = 0;
+                                break;
+                            }
+                            num_parse_int(argv[i + 1], &ib_note.goods.quantity);
+                        } else if (str_cmp(argv[i], "-price") == 0) {
+                            if (!num_is_int(argv[i + 1])) {
+                                printf("参数错误: 价格非数字\n");
+                                valid = 0;
+                                break;
+                            }
+                            num_parse_int(argv[i + 1], &ib_note.goods.price);
+                        } else if (str_cmp(argv[i], "-manager") == 0) {
+                            str_copy(ib_note.manager, argv[i + 1], 0, -1);
+                        } else if (str_cmp(argv[i], "-warehouse") == 0) {
+                            if (wh_search_code(argv[i + 1]) < 0) {
+                                printf("参数错误: 仓库不存在\n");
+                                valid = 0;
+                                break;
+                            }
+                            str_copy(ib_note.warehouse_code, argv[i + 1], 0, -1);
+                        } else {
+                            printf("参数错误: 未知字段 %s\n", argv[i]);
+                            valid = 0;
+                            break;
+                        }
+                    }
+                    if (valid) {
+                        ib_update(row, &ib_note, warehouse_code);
+                        printf("更改完毕!\n");
+                        ib_find(row, warehouse_code);
+                    }
+                }
+            }
+        } else if (str_cmp(argv[2], "--check") == 0 || str_cmp(argv[2], "-C") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[订单编号1] [订单编号2] ...\n");
+            } else {
+                for (int i = 3; i < argc; i++) {
+                    int row = ib_search_code(argv[i], warehouse_code);
+                    if (row < 0) {
+                        printf("入库订单 %s 审核失败(不存在或不在当前仓库)\n", argv[i]);
+                    } else if (ib_check(row, warehouse_code) != ERR_OK) {
+                        printf("入库订单 %s 审核失败\n", argv[i]);
+                    } else {
+                        printf("入库订单 %s 审核成功\n", argv[i]);
+                    }
+                }
+            }
+        } else {
+            printf("参数错误\n");
+        }
+    } else if (str_cmp(argv[1], "-ob") == 0) {
+        if (argc == 2) {
+            printf("缺少参数, 输入--help查看帮助文档\n");
+        } else if (str_cmp(argv[2], "--help") == 0) {
+            if (argc != 3) {
+                printf("参数错误\n");
+            } else {
+                printf("--list                      列出出库记录\n");
+                printf("--add                       添加出库记录\n");
+                printf("--remove                    删除出库记录\n");
+                printf("--change                    更改出库记录\n");
+                printf("--check [订单编号...]       审核出库记录\n");
+                printf("\n分别可以缩写成 -l -a -r -c -C\n");
+            }
+        } else if (str_cmp(argv[2], "--list") == 0 || str_cmp(argv[2], "-l") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("-a           查看全部出库记录\n");
+                printf("-s [关键字]  查看含关键词的出库记录\n");
+            } else if (str_cmp(argv[3], "-a") == 0) {
+                ob_list(warehouse_code);
+            } else if (str_cmp(argv[3], "-s") == 0) {
+                if (argc < 5) {
+                    printf("缺少参数\n");
+                    printf("-s [关键字]  查看含关键词的出库记录\n");
+                } else {
+                    ob_search(argv[4], warehouse_code);
+                }
+            } else {
+                printf("参数错误\n");
+                printf("-a           查看全部出库记录\n");
+                printf("-s [关键字]  查看含关键词的出库记录\n");
+            }
+        } else if (str_cmp(argv[2], "--add") == 0 || str_cmp(argv[2], "-a") == 0) {
+            OutboundNote ob_note;
+            int need_argc = (warehouse_code == NULL) ? 13 : 12;
+            if (argc < need_argc) {
+                printf("缺少参数\n");
+                printf("[订单编号] [订单日期] [客户用户名] [货物名称] [货物规格] [货物数量] [货物价格] [出库审查员] [收货地址]");
+                if (warehouse_code == NULL) {
+                    printf(" [仓库编号]");
+                }
+                printf("\n");
+            } else if (ob_search_code(argv[3], warehouse_code) != -1) {
+                printf("订单已存在\n");
+            } else if (date_parse(argv[4], &ob_note.date) != ERR_OK) {
+                printf("参数错误: 日期格式错误\n");
+            } else if (!num_is_int(argv[8])) {
+                printf("参数错误: 数量非数字\n");
+            } else if (!num_is_int(argv[9])) {
+                printf("参数错误: 价格非数字\n");
+            } else if (warehouse_code == NULL && wh_search_code(argv[12]) < 0) {
+                printf("仓库不存在\n");
+            } else {
+                str_copy(ob_note.code, argv[3], 0, -1);
+                str_copy(ob_note.customer, argv[5], 0, -1);
+                str_copy(ob_note.goods.name, argv[6], 0, -1);
+                str_copy(ob_note.goods.specification, argv[7], 0, -1);
+                num_parse_int(argv[8], &ob_note.goods.quantity);
+                num_parse_int(argv[9], &ob_note.goods.price);
+                str_copy(ob_note.manager, argv[10], 0, -1);
+                str_copy(ob_note.destination, argv[11], 0, -1);
+                if (warehouse_code == NULL) {
+                    str_copy(ob_note.warehouse_code, argv[12], 0, -1);
+                } else {
+                    str_copy(ob_note.warehouse_code, warehouse_code, 0, -1);
+                }
+                ob_note.is_checked = 0;
+                ob_create(&ob_note, warehouse_code);
+                printf("录入完毕!\n");
+                ob_find(ob_search_code(ob_note.code, warehouse_code), warehouse_code);
+            }
+        } else if (str_cmp(argv[2], "--remove") == 0 || str_cmp(argv[2], "-r") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[订单编号]\n");
+            } else {
+                int row = ob_search_code(argv[3], warehouse_code);
+                if (row < 0) {
+                    printf("出库订单不存在\n");
+                } else {
+                    ob_remove(row, warehouse_code);
+                    printf("删除完毕!\n");
+                }
+            }
+        } else if (str_cmp(argv[2], "--change") == 0 || str_cmp(argv[2], "-c") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("第一个参数:[订单编号]\n");
+                printf("后面每两个参数为一组:\n");
+                printf("[-字段名] [新值]\n");
+                printf("字段名可选: -date -customer -name -specification -quantity -price -manager -destination -warehouse\n");
+            } else if ((argc - 4) % 2 != 0) {
+                printf("缺少参数\n");
+                printf("字段 %s 缺少新值\n", argv[argc - 1]);
+                printf("字段名可选: -date -customer -name -specification -quantity -price -manager -destination -warehouse\n");
+            } else {
+                int row = ob_search_code(argv[3], warehouse_code);
+                if (row < 0) {
+                    printf("出库订单不存在\n");
+                } else {
+                    Table *p_table = (Table*)malloc(sizeof(Table));
+                    OutboundNote ob_note;
+                    int valid = 1;
+                    csv_load(p_table, WMS_OBFILE_PATH);
+                    str_copy(ob_note.code, p_table->td[row][OB_CODE], 0, -1);
+                    date_parse(p_table->td[row][OB_DATE], &ob_note.date);
+                    str_copy(ob_note.customer, p_table->td[row][OB_CUSTOMER], 0, -1);
+                    str_copy(ob_note.goods.name, p_table->td[row][OB_NAME], 0, -1);
+                    str_copy(ob_note.goods.specification, p_table->td[row][OB_SPECIFICATION], 0, -1);
+                    num_parse_int(p_table->td[row][OB_QUANTITY], &ob_note.goods.quantity);
+                    num_parse_int(p_table->td[row][OB_PRICE], &ob_note.goods.price);
+                    str_copy(ob_note.manager, p_table->td[row][OB_MANAGER], 0, -1);
+                    str_copy(ob_note.destination, p_table->td[row][OB_DESTINATION], 0, -1);
+                    str_copy(ob_note.warehouse_code, p_table->td[row][OB_WAREHOUSE_CODE], 0, -1);
+                    ob_note.is_checked = str_cmp(p_table->td[row][OB_IS_CHECKED], "是") == 0 ? 1 : 0;
+                    csv_free(&p_table);
+                    for (int i = 4; i + 1 < argc; i += 2) {
+                        if (str_cmp(argv[i], "-date") == 0) {
+                            if (date_parse(argv[i + 1], &ob_note.date) != ERR_OK) {
+                                printf("参数错误: 日期格式错误\n");
+                                valid = 0;
+                                break;
+                            }
+                        } else if (str_cmp(argv[i], "-customer") == 0) {
+                            str_copy(ob_note.customer, argv[i + 1], 0, -1);
+                        } else if (str_cmp(argv[i], "-name") == 0) {
+                            str_copy(ob_note.goods.name, argv[i + 1], 0, -1);
+                        } else if (str_cmp(argv[i], "-specification") == 0) {
+                            str_copy(ob_note.goods.specification, argv[i + 1], 0, -1);
+                        } else if (str_cmp(argv[i], "-quantity") == 0) {
+                            if (!num_is_int(argv[i + 1])) {
+                                printf("参数错误: 数量非数字\n");
+                                valid = 0;
+                                break;
+                            }
+                            num_parse_int(argv[i + 1], &ob_note.goods.quantity);
+                        } else if (str_cmp(argv[i], "-price") == 0) {
+                            if (!num_is_int(argv[i + 1])) {
+                                printf("参数错误: 价格非数字\n");
+                                valid = 0;
+                                break;
+                            }
+                            num_parse_int(argv[i + 1], &ob_note.goods.price);
+                        } else if (str_cmp(argv[i], "-manager") == 0) {
+                            str_copy(ob_note.manager, argv[i + 1], 0, -1);
+                        } else if (str_cmp(argv[i], "-destination") == 0) {
+                            str_copy(ob_note.destination, argv[i + 1], 0, -1);
+                        } else if (str_cmp(argv[i], "-warehouse") == 0) {
+                            if (wh_search_code(argv[i + 1]) < 0) {
+                                printf("参数错误: 仓库不存在\n");
+                                valid = 0;
+                                break;
+                            }
+                            str_copy(ob_note.warehouse_code, argv[i + 1], 0, -1);
+                        } else {
+                            printf("参数错误: 未知字段 %s\n", argv[i]);
+                            valid = 0;
+                            break;
+                        }
+                    }
+                    if (valid) {
+                        ob_update(row, &ob_note, warehouse_code);
+                        printf("更改完毕!\n");
+                        ob_find(row, warehouse_code);
+                    }
+                }
+            }
+        } else if (str_cmp(argv[2], "--check") == 0 || str_cmp(argv[2], "-C") == 0) {
+            if (argc < 4) {
+                printf("缺少参数\n");
+                printf("[订单编号1] [订单编号2] ...\n");
+            } else {
+                for (int i = 3; i < argc; i++) {
+                    int row = ob_search_code(argv[i], warehouse_code);
+                    if (row < 0) {
+                        printf("出库订单 %s 审核失败(不存在或不在当前仓库)\n", argv[i]);
+                    } else if (ob_check(row, warehouse_code) != ERR_OK) {
+                        printf("出库订单 %s 审核失败\n", argv[i]);
+                    } else {
+                        printf("出库订单 %s 审核成功\n", argv[i]);
+                    }
+                }
+            }
+        } else {
+            printf("参数错误\n");
+        }
     } else {
         printf("参数错误\n");
     }
@@ -461,6 +847,11 @@ void s_vision_input(char *input, int size, const char *prompt)
     if (rc != ERR_OK) {
         err_print(rc);
         log_save(__func__, __LINE__, rc, "str_load读入错误");
+    }
+    rc = str_trim(input);
+    if (rc != ERR_OK) {
+        err_print(rc);
+        log_save(__func__, __LINE__, rc, "str_trim错误");
     }
 }
 
