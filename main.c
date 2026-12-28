@@ -71,7 +71,10 @@ int main(int argc, char *argv[])
  *          -ib/-ob 支持 --help 与 --list/--add/--remove/--change/--check（--check 缩写 -C，
  *          可接多个订单编号）；-s 仅仓库管理员可用，支持 --list（-a/-s/-e）、--add、
  *          --remove、--change、--check（-C，可带 -c 核对并修改）、--shelf（-s，--on/--off
- *          后接多个商品编号）；-bk 支持 --help 与 --list/--save/--remove/--load；
+ *          后接多个商品编号）；-rp 仅仓库管理员可用（且需已设置当前仓库），支持 --help 与
+ *          --stock、--order [开始日期] [结束日期]、--goods [开始日期] [结束日期]
+ *          （以当前仓库调用 rp_* 打印库存/订单/商品报表，日期格式 YYYY-MM-DD）；-bk 支持
+ *          --help 与 --list/--save/--remove/--load；
  *          -u 支持 --help 与 --setadmin/--setkeeper/--setauditor/--setguest/
  *          --getkeeper/--getauditor/--status；-wh（除 --warehouse）、-bk 整组仅管理员可用，
  *          -u 的 --set* 与 --status 所有身份可用，--getkeeper/--getauditor 仅管理员可用；
@@ -94,6 +97,7 @@ void s_console_parse(int argc, char *argv[])
         printf("-ib                     入库订单管理\n");
         printf("-ob                     出库订单管理\n");
         printf("-s                      库存信息管理\n");
+        printf("-rp                     报表统计\n");
         printf("-bk                     仓库备份管理\n");
         printf("-u                      用户权限管理\n");
     } else if (argc == 2 && str_cmp(argv[1], "--visionable") == 0) {
@@ -1055,6 +1059,62 @@ void s_console_parse(int argc, char *argv[])
                 printf("参数错误\n");
                 printf("--on [商品编号1] [商品编号2] ...   上架商品\n");
                 printf("--off [商品编号1] [商品编号2] ...  下架商品\n");
+            }
+        } else {
+            printf("参数错误\n");
+        }
+    } else if (str_cmp(argv[1], "-rp") == 0) {
+        if (user != USR_KEEPER || warehouse_code == NULL) {
+            printf("权限不足\n");
+            return;
+        }
+        if (argc == 2) {
+            printf("缺少参数, 输入--help查看帮助文档\n");
+        } else if (str_cmp(argv[2], "--help") == 0) {
+            if (argc != 3) {
+                printf("参数错误\n");
+            } else {
+                printf("--stock                         库存报表\n");
+                printf("--order [开始日期] [结束日期]   订单报表\n");
+                printf("--goods [开始日期] [结束日期]   商品报表\n");
+                printf("\n日期格式为 YYYY-MM-DD, 统计区间为闭区间, 统计范围均为当前仓库\n");
+            }
+        } else if (str_cmp(argv[2], "--stock") == 0) {
+            if (argc > 3) {
+                printf("参数错误\n");
+                printf("--stock                         库存报表\n");
+            } else if (rp_print_stock(warehouse_code) != ERR_OK) {
+                printf("报表生成失败\n");
+            }
+        } else if (str_cmp(argv[2], "--order") == 0 || str_cmp(argv[2], "--goods") == 0) {
+            int is_goods = (str_cmp(argv[2], "--goods") == 0);
+            const char *command = is_goods ? "--goods" : "--order";
+            const char *report_name = is_goods ? "商品报表" : "订单报表";
+            if (argc < 5) {
+                printf("缺少参数\n");
+                printf("%s [开始日期] [结束日期]  %s\n", command, report_name);
+            } else if (argc > 5) {
+                printf("参数错误\n");
+                printf("%s [开始日期] [结束日期]  %s\n", command, report_name);
+            } else {
+                Date date_left;
+                Date date_right;
+                int rc = date_parse(argv[3], &date_left);
+                if (rc == ERR_OK) {
+                    rc = date_parse(argv[4], &date_right);
+                }
+                if (rc != ERR_OK) {
+                    printf("参数错误: 日期格式错误(应为 YYYY-MM-DD)\n");
+                } else if (date_left.year * 10000 + date_left.month * 100 + date_left.day >
+                           date_right.year * 10000 + date_right.month * 100 + date_right.day) {
+                    printf("参数错误: 开始日期晚于结束日期\n");
+                } else if (is_goods) {
+                    if (rp_print_goods(warehouse_code, date_left, date_right) != ERR_OK) {
+                        printf("报表生成失败\n");
+                    }
+                } else if (rp_print_order(warehouse_code, date_left, date_right) != ERR_OK) {
+                    printf("报表生成失败\n");
+                }
             }
         } else {
             printf("参数错误\n");
