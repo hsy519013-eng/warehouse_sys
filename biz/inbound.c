@@ -4,9 +4,8 @@
  * @author  赵敏
  * @date    2026-12-04
  * @version 1.0.0
- * @note    本文件包含 stock.h：入库过账要向库存写数，属规范（五）6 允许的
- *          「被调模块的头」依赖。这条边必须在本文件 @note 里写明，否则下次评审
- *          无法判断它是刻意依赖还是随手 include。
+ * @note    本文件包含 stock.h 但目前没有调用任何 st_ 函数：入库审核（ib_check）只改写
+ *          单据的 IB_IS_CHECKED 列，尚未联动库存数量，过账逻辑留待后续实现。
  */
 
 #include "inbound.h"
@@ -254,9 +253,10 @@ int ib_list(const char *warehouse_code)
 }
 
 /**
- * @brief  列出所有未审批（is_checked 为 0，即「否」）的入库记录；warehouse_code 非 NULL 时只列该仓库。
+ * @brief  列出所有未审批（is_checked 为「否」）的入库记录；warehouse_code 非 NULL 时只列该仓库。
  * @param[in]  warehouse_code  仓库编号；为 NULL 时列出全部
- * @return  ERR_OK 扫描完成；ERR_NO_MEM 表分配失败；其余为 csv_load 返回码
+ * @return  ERR_OK 有未审批记录并已打印；-1 无未审批记录（已打印提示）；ERR_NO_MEM 表分配失败；
+ *          其余为 csv_load 返回码
  * @note    同时满足「否」与仓库过滤时才打印，第一行命中时才打印表头；全部命中为空时输出提示。
  */
 int ib_list_unchecked(const char *warehouse_code)

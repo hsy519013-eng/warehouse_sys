@@ -58,11 +58,11 @@ int rp_print_stock(const char *warehouse_code)
         rc = csv_load(p_outbound, WMS_OBFILE_PATH);
     }
     int goods_count = 0;
-    int total_quantity = 0;
-    int stock_cost = 0;
-    int stock_value = 0;
-    int inbound_quantity = 0;
-    int outbound_quantity = 0;
+    long long total_quantity = 0;
+    long long stock_cost = 0;
+    long long stock_value = 0;
+    long long inbound_quantity = 0;
+    long long outbound_quantity = 0;
     int warn_count = 0;
     for (int i = 0; rc == ERR_OK && i < p_stock->data_row; i++) {
         if (str_cmp(p_stock->td[i][ST_WAREHOUSE_CODE], warehouse_code) != 0) {
@@ -83,8 +83,8 @@ int rp_print_stock(const char *warehouse_code)
         }
         goods_count++;
         total_quantity += quantity;
-        stock_cost += quantity * purchase_price;
-        stock_value += quantity * selling_price;
+        stock_cost += (long long)quantity * purchase_price;
+        stock_value += (long long)quantity * selling_price;
         if (quantity < low_limit || quantity > high_limit) {
             warn_count++;
         }
@@ -113,12 +113,12 @@ int rp_print_stock(const char *warehouse_code)
     }
     if (rc == ERR_OK) {
         printf("商品种类: %d 种\n", goods_count);
-        printf("总库存: %d 件\n", total_quantity);
-        printf("库存成本: %d 元\n", stock_cost);
-        printf("库存市值: %d 元\n", stock_value);
-        printf("潜在毛利: %d 元\n", stock_value - stock_cost);
-        printf("期间入库: %d 件\n", inbound_quantity);
-        printf("期间出库: %d 件\n", outbound_quantity);
+        printf("总库存: %I64d 件\n", total_quantity);
+        printf("库存成本: %I64d 元\n", stock_cost);
+        printf("库存市值: %I64d 元\n", stock_value);
+        printf("潜在毛利: %I64d 元\n", stock_value - stock_cost);
+        printf("期间入库: %I64d 件\n", inbound_quantity);
+        printf("期间出库: %I64d 件\n", outbound_quantity);
         printf("超上下限商品数: %d 种\n", warn_count);
     }
     csv_free(&p_stock);
@@ -163,13 +163,13 @@ int rp_print_order(const char *warehouse_code, Date date_left, Date date_right)
         rc = csv_load(p_outbound, WMS_OBFILE_PATH);
     }
     int inbound_orders = 0;
-    int inbound_quantity = 0;
-    int inbound_amount = 0;
+    long long inbound_quantity = 0;
+    long long inbound_amount = 0;
     int inbound_checked = 0;
     int inbound_unchecked = 0;
     int outbound_orders = 0;
-    int outbound_quantity = 0;
-    int outbound_amount = 0;
+    long long outbound_quantity = 0;
+    long long outbound_amount = 0;
     int outbound_checked = 0;
     int outbound_unchecked = 0;
     int has_order = 0;
@@ -197,7 +197,7 @@ int rp_print_order(const char *warehouse_code, Date date_left, Date date_right)
         }
         inbound_orders++;
         inbound_quantity += quantity;
-        inbound_amount += quantity * price;
+        inbound_amount += (long long)quantity * price;
         if (str_cmp(p_inbound->td[i][IB_IS_CHECKED], "是") == 0) {
             inbound_checked++;
         } else {
@@ -238,7 +238,7 @@ int rp_print_order(const char *warehouse_code, Date date_left, Date date_right)
         }
         outbound_orders++;
         outbound_quantity += quantity;
-        outbound_amount += quantity * price;
+        outbound_amount += (long long)quantity * price;
         if (str_cmp(p_outbound->td[i][OB_IS_CHECKED], "是") == 0) {
             outbound_checked++;
         } else {
@@ -275,17 +275,17 @@ int rp_print_order(const char *warehouse_code, Date date_left, Date date_right)
     }
     if (rc == ERR_OK) {
         printf("入库订单数: %d 单\n", inbound_orders);
-        printf("入库总数量: %d 件\n", inbound_quantity);
-        printf("入库总金额: %d 元\n", inbound_amount);
+        printf("入库总数量: %I64d 件\n", inbound_quantity);
+        printf("入库总金额: %I64d 元\n", inbound_amount);
         printf("已审批入库数: %d 单\n", inbound_checked);
         printf("未审批入库数: %d 单\n", inbound_unchecked);
         printf("出库订单数: %d 单\n", outbound_orders);
-        printf("出库总数量: %d 件\n", outbound_quantity);
-        printf("出库总金额: %d 元\n", outbound_amount);
+        printf("出库总数量: %I64d 件\n", outbound_quantity);
+        printf("出库总金额: %I64d 元\n", outbound_amount);
         printf("已审批出库数: %d 单\n", outbound_checked);
         printf("未审批出库数: %d 单\n", outbound_unchecked);
         printf("订单总数: %d 单\n", inbound_orders + outbound_orders);
-        printf("订单总金额: %d 元\n", inbound_amount + outbound_amount);
+        printf("订单总金额: %I64d 元\n", inbound_amount + outbound_amount);
         if (has_order) {
             printf("订单日期范围: %s ~ %s\n", left_text, right_text);
         } else {
@@ -418,7 +418,7 @@ int rp_print_goods(const char *warehouse_code, Date date_left, Date date_right)
             rc = ERR_INVALID_ARG;
             break;
         }
-        int inbound_quantity = 0;
+        long long inbound_quantity = 0;
         for (int j = 0; rc == ERR_OK && j < p_inbound->data_row; j++) {
             if (str_cmp(p_inbound->td[j][IB_WAREHOUSE_CODE], warehouse_code) != 0 ||
                 str_cmp(p_inbound->td[j][IB_NAME], p_stock->td[i][ST_NAME]) != 0 ||
@@ -441,7 +441,7 @@ int rp_print_goods(const char *warehouse_code, Date date_left, Date date_right)
             }
             inbound_quantity += order_quantity;
         }
-        int outbound_quantity = 0;
+        long long outbound_quantity = 0;
         for (int j = 0; rc == ERR_OK && j < p_outbound->data_row; j++) {
             if (str_cmp(p_outbound->td[j][OB_WAREHOUSE_CODE], warehouse_code) != 0 ||
                 str_cmp(p_outbound->td[j][OB_NAME], p_stock->td[i][ST_NAME]) != 0 ||
@@ -471,22 +471,22 @@ int rp_print_goods(const char *warehouse_code, Date date_left, Date date_right)
             rc = ERR_LINES_EXCEED;
             break;
         }
-        int stock_cost = quantity * purchase_price;
-        int stock_value = quantity * selling_price;
-        int potential_profit = stock_value - stock_cost;
-        int profit = outbound_quantity * (selling_price - purchase_price);
-        int turnover_hundred = 0;
+        long long stock_cost = (long long)quantity * purchase_price;
+        long long stock_value = (long long)quantity * selling_price;
+        long long potential_profit = stock_value - stock_cost;
+        long long profit = outbound_quantity * ((long long)selling_price - purchase_price);
+        long long turnover_hundred = 0;
         if (quantity > 0) {
             turnover_hundred = (outbound_quantity * 100 + quantity / 2) / quantity;
         }
         char turnover_text[WMS_TABLE_LEN];
-        rc = str_format(turnover_text, WMS_TABLE_LEN, "%d.%02d",
+        rc = str_format(turnover_text, WMS_TABLE_LEN, "%I64d.%02I64d",
             turnover_hundred / 100, turnover_hundred % 100);
         if (rc != ERR_OK) {
             break;
         }
         char line[WMS_INPUT_CAP];
-        rc = str_format(line, WMS_INPUT_CAP, "%s,%s,%s,%d,%d,%d,%d,%d,%d,%s\n",
+        rc = str_format(line, WMS_INPUT_CAP, "%s,%s,%s,%I64d,%I64d,%I64d,%I64d,%I64d,%I64d,%s\n",
             p_stock->td[i][ST_CODE], p_stock->td[i][ST_NAME], p_stock->td[i][ST_SPECIFICATION],
             stock_cost, stock_value, potential_profit,
             inbound_quantity, outbound_quantity, profit, turnover_text);

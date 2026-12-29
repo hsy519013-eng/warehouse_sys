@@ -4,10 +4,9 @@
  * @author  黄硕
  * @date    2026-12-05
  * @version 1.0.0
- * @note    与 biz/cfg.h 的分工（解决 config / conf / sysconf 一义多名）：
- *          本文件 = 编译期就定死、运行中不改的值（容量上限、比例阈值、路径长度）
- *          biz/cfg.h = 运行期可改、需要落盘的参数（预警值、单据流程开关）
- *          两者都不得再出现 sysconf 这套第三写法。
+ * @note    本文件只放编译期就定死、运行中不改的值（容量上限、数值范围、路径与长度常量）；
+ *          原计划中的运行期参数模块 biz/cfg.h 已删除，项目不再保留 cfg / conf / sysconf
+ *          这套配置分工写法。
  */
 
 #ifndef WMS_CONFIG_H

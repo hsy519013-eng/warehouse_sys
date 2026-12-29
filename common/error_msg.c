@@ -77,6 +77,9 @@ int err_format(int err_code, char *msg, int cap)
     case ERR_CONFIG:
         rc = str_format(msg, cap, "%s", "配置项缺失或非法");
         break;
+    case ERR_LINES_EXCEED:
+        rc = str_format(msg, cap, "%s", "表行数量达到上限");
+        break;
     default:
         return ERR_INVALID_ARG;
     }

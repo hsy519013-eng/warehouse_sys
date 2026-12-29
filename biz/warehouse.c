@@ -181,8 +181,9 @@ int wh_search(const char *keywords)
 /**
  * @brief  打印指定数据行仓库的字段明细（表头名 : 字段值）。
  * @param[in]  row  数据行下标（0 起，不含表头）
- * @return  ERR_OK 已打印；ERR_NO_MEM 表对象分配失败；其余为 csv_load 的返回码
- * @note    逐列 printf 输出，不校验 row 是否越界。
+ * @return  ERR_OK 已打印；ERR_INVALID_ARG row 越界；ERR_NO_MEM 表对象分配失败；
+ *          其余为 csv_load 的返回码
+ * @note    逐列 printf 输出；row 越界时释放表并返回 ERR_INVALID_ARG。
  */
 int wh_find(int row)
 {
@@ -194,6 +195,10 @@ int wh_find(int row)
     if (rc != ERR_OK) {
         csv_free(&table);
         return rc;
+    }
+    if (row < 0 || row >= table->data_row) {
+        csv_free(&table);
+        return ERR_INVALID_ARG;
     }
     for (int i = 0; i < table->column; i++) {
         printf("%s : %s\n", table->th[i], table->td[row][i]);

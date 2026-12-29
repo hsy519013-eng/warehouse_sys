@@ -59,7 +59,7 @@ int menu_print_warehouse(const char *warehouse_id)
 }
 
 /**
- * @brief  打印库存管理二级菜单（1~9、0 返回）。
+ * @brief  打印库存管理二级菜单（1~10、0 返回）。
  * @param[in]  warehouse_id  当前仓库编号，不可为 NULL
  * @return  ERR_OK 已打印；ERR_BAD_STATE warehouse_id 为 NULL，未打印
  */
@@ -89,7 +89,7 @@ int menu_print_stock(const char *warehouse_id)
 }
 
 /**
- * @brief  打印入库管理二级菜单（1~5、0 返回）。
+ * @brief  打印入库管理二级菜单（1~6、0 返回）。
  * @param[in]  warehouse_id  当前仓库编号，为 NULL 时显示"全部"
  * @return  总是返回 ERR_OK
  */
@@ -112,7 +112,7 @@ int menu_print_inbound(const char *warehouse_id)
 }
 
 /**
- * @brief  打印出库管理二级菜单（1~5、0 返回）。
+ * @brief  打印出库管理二级菜单（1~6、0 返回）。
  * @param[in]  warehouse_id  当前仓库编号，为 NULL 时显示"全部"
  * @return  总是返回 ERR_OK
  */
@@ -135,7 +135,7 @@ int menu_print_outbound(const char *warehouse_id)
 }
 
 /**
- * @brief  打印报表统计二级菜单（1~4、0 返回）。
+ * @brief  打印报表统计二级菜单（1~3、0 返回）。
  * @param[in]  warehouse_id  当前仓库编号，不可为 NULL
  * @return  ERR_OK 已打印；ERR_BAD_STATE warehouse_id 为 NULL，未打印
  */
@@ -158,7 +158,7 @@ int menu_print_report(const char *warehouse_id)
 }
 
 /**
- * @brief  打印用户与权限二级菜单（1~4、0 返回）。
+ * @brief  打印用户与权限二级菜单（1~6、0 返回）。
  * @param[in]  warehouse_id  当前仓库编号（本菜单不显示，保留参数以统一接口）
  * @return  总是返回 ERR_OK
  */

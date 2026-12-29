@@ -114,6 +114,8 @@ int num_parse_int(const char *text, int *p_value)
     int len = str_len(num_text);
     int is_neg = 0;
     int has_digit = 0;
+    int is_overflow = 0;
+    long long value = 0;
     *p_value = 0;
     if (len == 0) {
         free(num_text);
@@ -127,7 +129,12 @@ int num_parse_int(const char *text, int *p_value)
         }
         if (num_text[i] >= '0' && num_text[i] <= '9') {
             has_digit = 1;
-            *p_value = *p_value * 10 + num_text[i] - '0';
+            if (!is_overflow) {
+                value = value * 10 + num_text[i] - '0';
+                if (value > -(long long)WMS_NUM_LOW_LIMIT(int)) {
+                    is_overflow = 1;
+                }
+            }
         } else {
             free(num_text);
             num_text = NULL;
@@ -141,12 +148,16 @@ int num_parse_int(const char *text, int *p_value)
     if (!has_digit) {
         return ERR_INVALID_ARG;
     }
-    if (is_neg) {
-        *p_value = -*p_value;
-    }
-    if (*p_value > WMS_NUM_HIGH_LIMIT(int) || *p_value < WMS_NUM_LOW_LIMIT(int)) {
+    if (is_overflow) {
         return ERR_OVERFLOW;
     }
+    if (is_neg) {
+        value = -value;
+    }
+    if (value > WMS_NUM_HIGH_LIMIT(int) || value < WMS_NUM_LOW_LIMIT(int)) {
+        return ERR_OVERFLOW;
+    }
+    *p_value = (int)value;
     return ERR_OK;
 }
 

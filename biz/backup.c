@@ -164,6 +164,3 @@ int bak_load(const char *backup_file)
     csv_free(&table);
     return ERR_NOT_FOUND;
 }
-
-/* TODO(黄硕, 2026-12-07): 按 backup.h 的登记清单实现 bak_create / bak_list /
- *   bak_validate / bak_load / bak_remove。 */

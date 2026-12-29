@@ -5,7 +5,8 @@
  * @date    2026-12-04
  * @version 1.0.0
  * @note    本文件既不属于公共层也不属于业务层，只做装配，不放业务判断。
- *          打印中文前必须在此统一设置控制台代码页（规范（七）末条），其他文件不管。
+ *          规范（七）末条要求在此统一设置控制台代码页，当前尚未调用设置函数，中文输出
+ *          依赖运行环境默认代码页。
  */
 
 #include <stdio.h>
@@ -24,7 +25,6 @@
 #include "common/num.h"
 #include "common/date.h"
 
-#include "biz/cfg.h"
 #include "biz/inbound.h"
 #include "biz/outbound.h"
 #include "biz/report.h"
@@ -40,16 +40,31 @@ static void s_vision_input(char *input, int size, const char *prompt);
 static void s_set_warehouse_code(const char *new_code);
 static void s_vision_system(void);
 
+/**
+ * @brief  判断当前身份是否为管理员。
+ * @return  1 是管理员；0 不是
+ * @note    只读全局 user，不修改状态。
+ */
 static int s_is_admin(void)
 {
     return user == USR_ADMIN;
 }
 
+/**
+ * @brief  判断当前身份是否属于员工身份（管理员、仓库管理员、仓库审核员）。
+ * @return  1 是员工身份；0 是访客
+ * @note    只读全局 user，不修改状态。
+ */
 static int s_is_staff(void)
 {
     return user == USR_ADMIN || user == USR_KEEPER || user == USR_AUDITOR;
 }
 
+/**
+ * @brief  判断当前身份是否可以管理库存（管理员或仓库管理员）。
+ * @return  1 是管理员或仓库管理员；0 不是
+ * @note    只读全局 user，不修改状态。
+ */
 static int s_is_admin_or_keeper(void)
 {
     return user == USR_ADMIN || user == USR_KEEPER;
@@ -61,8 +76,8 @@ static int s_is_admin_or_keeper(void)
  * @param[in]  argv  命令行参数数组
  * @return  0 正常结束
  * @note    只做初始化与分发，业务判断交给各 biz 模块；
- *          命令行参数全部交给 s_console_parse，支持 --test（当前为空操作）、--version、
- *          --help、--visionable，以及 -wh、-bk、-u 三组子命令。
+ *          命令行参数全部交给 s_console_parse，支持 --test、--visionable（进入可视化界面）、
+ *          --version、--help，以及 -wh、-bk、-u、-ib、-ob、-s、-rp 七组子命令。
  */
 int main(int argc, char *argv[])
 {
@@ -93,6 +108,18 @@ int main(int argc, char *argv[])
  */
 void s_console_parse(int argc, char *argv[])
 {
+    for (int i = 1; i < argc; i++) {
+        int is_path_arg = 0;
+        if (str_cmp(argv[1], "-s") == 0 && argc >= 3 &&
+            (str_cmp(argv[2], "--check") == 0 || str_cmp(argv[2], "-C") == 0)) {
+            is_path_arg = (argc >= 4 && str_cmp(argv[3], "-c") == 0) ? (i == 4) : (i == 3);
+        }
+        if (!is_path_arg && str_cmp(argv[1], "-u") != 0 && str_cmp(argv[1], "-bk") != 0 &&
+            str_len(argv[i]) >= WMS_NAME_LEN) {
+            printf("参数错误: 参数过长\n");
+            return;
+        }
+    }
     if (argc == 1) {
         printf("缺少参数, 输入--help查看帮助文档\n");
     } else if (argc == 2 && str_cmp(argv[1], "--test") == 0) {
@@ -185,7 +212,7 @@ void s_console_parse(int argc, char *argv[])
             if (argc < 8) {
                 printf("缺少参数\n");
                 printf("[仓库编码] [仓库名称] [仓库位置] [仓库面积] [仓库管理员]\n");
-            } else if (wh_search_code(argv[3]) != -1) {
+            } else if (wh_search_code(argv[3]) >= 0) {
                 printf("仓库已存在\n");
             } else if (!num_is_int(argv[6])) {
                 printf("参数错误: 面积非数字\n");
@@ -211,9 +238,15 @@ void s_console_parse(int argc, char *argv[])
                 str_copy(warehouse.location, argv[5], 0, -1);
                 str_copy(warehouse.manager, argv[7], 0, -1);
                 warehouse.area = sign * area;
-                wh_add(&warehouse);
+                if (wh_add(&warehouse) != ERR_OK) {
+                    printf("录入失败\n");
+                    return;
+                }
                 printf("录入完毕!\n");
-                wh_find(wh_search_code(warehouse.code));
+                int add_row = wh_search_code(warehouse.code);
+                if (add_row >= 0) {
+                    wh_find(add_row);
+                }
             }
         } else if (str_cmp(argv[2], "--remove") == 0 || str_cmp(argv[2], "-r") == 0) {
             if (argc < 4) {
@@ -251,7 +284,15 @@ void s_console_parse(int argc, char *argv[])
                     int area = 0;
                     int sign = 1;
                     int valid = 1;
-                    csv_load(p_table, WMS_WHFILE_PATH);
+                    if (p_table == NULL) {
+                        printf("更改失败\n");
+                        return;
+                    }
+                    if (csv_load(p_table, WMS_WHFILE_PATH) != ERR_OK) {
+                        csv_free(&p_table);
+                        printf("更改失败\n");
+                        return;
+                    }
                     str_copy(warehouse.code, p_table->td[row][WH_CODE], 0, -1);
                     str_copy(warehouse.name, p_table->td[row][WH_NAME], 0, -1);
                     str_copy(warehouse.location, p_table->td[row][WH_LOCATION], 0, -1);
@@ -411,7 +452,7 @@ void s_console_parse(int argc, char *argv[])
                 printf("缺少参数\n");
                 printf("[密码]\n");
             } else {
-                char real_password[WMS_PASSWORD_LEN];
+                char real_password[WMS_INPUT_CAP];
                 user_encipher(real_password, "我要申请管理员进行登入,请给我adminkey");
                 if (str_cmp(argv[3], real_password) == 0) {
                     user = USR_ADMIN;
@@ -549,7 +590,7 @@ void s_console_parse(int argc, char *argv[])
                     printf(" [仓库编号]");
                 }
                 printf("\n");
-            } else if (ib_search_code(argv[3], warehouse_code) != -1) {
+            } else if (ib_search_code(argv[3], warehouse_code) >= 0) {
                 printf("订单已存在\n");
             } else if (date_parse(argv[4], &ib_note.date) != ERR_OK) {
                 printf("参数错误: 日期格式错误\n");
@@ -573,9 +614,15 @@ void s_console_parse(int argc, char *argv[])
                     str_copy(ib_note.warehouse_code, warehouse_code, 0, -1);
                 }
                 ib_note.is_checked = 0;
-                ib_create(&ib_note, warehouse_code);
+                if (ib_create(&ib_note, warehouse_code) != ERR_OK) {
+                    printf("录入失败\n");
+                    return;
+                }
                 printf("录入完毕!\n");
-                ib_find(ib_search_code(ib_note.code, warehouse_code), warehouse_code);
+                int add_row = ib_search_code(ib_note.code, warehouse_code);
+                if (add_row >= 0) {
+                    ib_find(add_row, warehouse_code);
+                }
             }
         } else if (str_cmp(argv[2], "--remove") == 0 || str_cmp(argv[2], "-r") == 0) {
             if (!s_is_staff()) {
@@ -617,7 +664,15 @@ void s_console_parse(int argc, char *argv[])
                     Table *p_table = (Table*)malloc(sizeof(Table));
                     InboundNote ib_note;
                     int valid = 1;
-                    csv_load(p_table, WMS_IBFILE_PATH);
+                    if (p_table == NULL) {
+                        printf("更改失败\n");
+                        return;
+                    }
+                    if (csv_load(p_table, WMS_IBFILE_PATH) != ERR_OK) {
+                        csv_free(&p_table);
+                        printf("更改失败\n");
+                        return;
+                    }
                     str_copy(ib_note.code, p_table->td[row][IB_CODE], 0, -1);
                     date_parse(p_table->td[row][IB_DATE], &ib_note.date);
                     str_copy(ib_note.supplier, p_table->td[row][IB_SUPPLIER], 0, -1);
@@ -748,7 +803,7 @@ void s_console_parse(int argc, char *argv[])
                     printf(" [仓库编号]");
                 }
                 printf("\n");
-            } else if (ob_search_code(argv[3], warehouse_code) != -1) {
+            } else if (ob_search_code(argv[3], warehouse_code) >= 0) {
                 printf("订单已存在\n");
             } else if (date_parse(argv[4], &ob_note.date) != ERR_OK) {
                 printf("参数错误: 日期格式错误\n");
@@ -773,9 +828,15 @@ void s_console_parse(int argc, char *argv[])
                     str_copy(ob_note.warehouse_code, warehouse_code, 0, -1);
                 }
                 ob_note.is_checked = 0;
-                ob_create(&ob_note, warehouse_code);
+                if (ob_create(&ob_note, warehouse_code) != ERR_OK) {
+                    printf("录入失败\n");
+                    return;
+                }
                 printf("录入完毕!\n");
-                ob_find(ob_search_code(ob_note.code, warehouse_code), warehouse_code);
+                int add_row = ob_search_code(ob_note.code, warehouse_code);
+                if (add_row >= 0) {
+                    ob_find(add_row, warehouse_code);
+                }
             }
         } else if (str_cmp(argv[2], "--remove") == 0 || str_cmp(argv[2], "-r") == 0) {
             if (!s_is_staff()) {
@@ -817,7 +878,15 @@ void s_console_parse(int argc, char *argv[])
                     Table *p_table = (Table*)malloc(sizeof(Table));
                     OutboundNote ob_note;
                     int valid = 1;
-                    csv_load(p_table, WMS_OBFILE_PATH);
+                    if (p_table == NULL) {
+                        printf("更改失败\n");
+                        return;
+                    }
+                    if (csv_load(p_table, WMS_OBFILE_PATH) != ERR_OK) {
+                        csv_free(&p_table);
+                        printf("更改失败\n");
+                        return;
+                    }
                     str_copy(ob_note.code, p_table->td[row][OB_CODE], 0, -1);
                     date_parse(p_table->td[row][OB_DATE], &ob_note.date);
                     str_copy(ob_note.customer, p_table->td[row][OB_CUSTOMER], 0, -1);
@@ -957,7 +1026,7 @@ void s_console_parse(int argc, char *argv[])
             if (argc < 12) {
                 printf("缺少参数\n");
                 printf("[商品编号] [商品名称] [商品规格] [商品数量] [预警下限] [预警上限] [商品成本] [商品单价] [商品位置]\n");
-            } else if (st_search_code(argv[3], warehouse_code) != -1) {
+            } else if (st_search_code(argv[3], warehouse_code) >= 0) {
                 printf("商品已存在\n");
             } else if (!num_is_int(argv[6])) {
                 printf("参数错误: 数量非数字\n");
@@ -980,9 +1049,15 @@ void s_console_parse(int argc, char *argv[])
                 num_parse_int(argv[10], &stock.selling_price);
                 str_copy(stock.location, argv[11], 0, -1);
                 stock.is_shelved = 0;
-                st_add(&stock, warehouse_code);
+                if (st_add(&stock, warehouse_code) != ERR_OK) {
+                    printf("录入失败\n");
+                    return;
+                }
                 printf("录入完毕!\n");
-                st_find(st_search_code(stock.code, warehouse_code), warehouse_code);
+                int add_row = st_search_code(stock.code, warehouse_code);
+                if (add_row >= 0) {
+                    st_find(add_row, warehouse_code);
+                }
             }
         } else if (str_cmp(argv[2], "--remove") == 0 || str_cmp(argv[2], "-r") == 0) {
             if (!s_is_admin_or_keeper()) {
@@ -1024,7 +1099,15 @@ void s_console_parse(int argc, char *argv[])
                     Table *p_table = (Table*)malloc(sizeof(Table));
                     StockItem stock;
                     int valid = 1;
-                    csv_load(p_table, WMS_SIFILE_PATH);
+                    if (p_table == NULL) {
+                        printf("更改失败\n");
+                        return;
+                    }
+                    if (csv_load(p_table, WMS_SIFILE_PATH) != ERR_OK) {
+                        csv_free(&p_table);
+                        printf("更改失败\n");
+                        return;
+                    }
                     str_copy(stock.code, p_table->td[row][ST_CODE], 0, -1);
                     str_copy(stock.name, p_table->td[row][ST_NAME], 0, -1);
                     str_copy(stock.specification, p_table->td[row][ST_SPECIFICATION], 0, -1);
@@ -1222,8 +1305,8 @@ void s_console_parse(int argc, char *argv[])
  * @param[out] input   接收输入内容的缓冲
  * @param[in]  size    input 的容量（字节）
  * @param[in]  prompt  提示语
- * @return  无；读取失败只打印错误并记录日志，不向调用方返回错误码
- * @note    封装 str_load，供菜单交互处反复调用。
+ * @return  无；读取失败时打印错误、记录日志并把 input 置为空串后直接返回
+ * @note    封装 str_load，供菜单交互处反复调用；读取成功后原地裁剪首尾空白。
  */
 void s_vision_input(char *input, int size, const char *prompt)
 {
@@ -1231,6 +1314,10 @@ void s_vision_input(char *input, int size, const char *prompt)
     if (rc != ERR_OK) {
         err_print(rc);
         log_save(__func__, __LINE__, rc, "str_load读入错误");
+        if (input != NULL) {
+            input[0] = '\0';
+        }
+        return;
     }
     rc = str_trim(input);
     if (rc != ERR_OK) {
@@ -1239,17 +1326,27 @@ void s_vision_input(char *input, int size, const char *prompt)
     }
 }
 
+/**
+ * @brief  把新的仓库编号复制到堆内存并替换全局当前仓库编号。
+ * @param[in]  new_code  新的仓库编号；为 NULL 时记录日志后直接返回
+ * @return  无；分配失败时记录日志并返回，原当前仓库保持不变
+ * @note    调用方负责保证 new_code 对应的仓库已存在；旧编号在复制成功后释放。
+ */
 void s_set_warehouse_code(const char *new_code)
 {
     if (new_code == NULL) {
         log_save(__func__, __LINE__, ERR_NULL_PTR, NULL);
-    }
-    if (warehouse_code != NULL) {
-        free(warehouse_code);
-        warehouse_code = NULL;
+        return;
     }
     char *new_warehouse_code = (char*)malloc(sizeof(char) * WMS_CODE_LEN);
+    if (new_warehouse_code == NULL) {
+        log_save(__func__, __LINE__, ERR_NO_MEM, NULL);
+        return;
+    }
     str_copy(new_warehouse_code, new_code, 0, -1);
+    if (warehouse_code != NULL) {
+        free(warehouse_code);
+    }
     warehouse_code = new_warehouse_code;
 }
 
@@ -1266,15 +1363,17 @@ if (str_cmp(break_flag, input) == 0) {\
 /**
  * @brief  可视化界面主循环：按当前页面打印菜单、读取序号并切换页面。
  * @return  无；主菜单选择 0 时调用 exit(0) 结束进程
- * @note    按当前页面 current_page 区分主菜单与 7 个业务页面；仓库信息页已接入
- *          查/搜/增/改/删/设定当前仓库，库存页已接入 1~10（查/搜/超限查询/增/改/删/核对/更新/上架/下架），
- *          入库页已接入 1~6（查/搜/增/改/删/确认未验收），出库页已接入 1~6（查/搜/增/改/删/审核申请），
- *          数据备份页已接入列表/恢复/保存/删除，其余业务页目前只打印菜单并校验序号，
- *          各序号分支为空；主菜单选 1（仓库信息）或 7（数据备份）仅管理员可进，选 2~5
+ * @note    按当前页面 current_page 区分主菜单与 7 个业务页面，各页均已接入实际分支：
+ *          仓库信息页 1~6（查/搜/增/改/删/设定当前仓库）、库存页 1~10（查/搜/超限查询/
+ *          增/改/删/核对/更新/上架/下架）、入库页 1~6（查/搜/增/改/删/审核未验收）、
+ *          出库页 1~6（查/搜/增/改/删/审核申请）、报表页 1~3（库存/订单/商品报表）、
+ *          用户与权限页 1~6（设置身份/查看密码）、数据与备份页 1~4（列表/恢复/保存/删除），
+ *          各页 0 返回上一级。主菜单选 1（仓库信息）或 7（数据备份）仅管理员可进，选 2~5
  *          （库存/入库/出库/报表）限管理员、仓库管理员、仓库审核员，选 6（用户与权限）
  *          所有身份可进；库存页选 4~6、8~10（录入/修改/删除/更新/上下架）仅管理员与
  *          仓库管理员可执行；用户页选 5、6（查看仓库管理员/仓库审核员密码）仅管理员；
- *          其余身份打印"权限不足"后回到当前页面。
+ *          其余身份打印"权限不足"后回到当前页面；库存页、报表页当前仓库为空时提示先
+ *          设置当前仓库并回到主菜单。
  */
 void s_vision_system(void)
 {
@@ -1282,15 +1381,15 @@ void s_vision_system(void)
         system("cls");
         if (current_page == MAINPAGE) {
             menu_print_main(warehouse_code);
-            char input[WMS_INPUT_CAP];
-            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            char input[WMS_NAME_LEN];
+            s_vision_input(input, sizeof(input), "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
                 if (rc == ERR_OK && code >= 0 && code <= 7) {
                     break;
                 } else {
-                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, sizeof(input), "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -1330,15 +1429,15 @@ void s_vision_system(void)
             }
         } else if (current_page == WAREHOUSEPAGE) {
             menu_print_warehouse(warehouse_code);
-            char input[WMS_INPUT_CAP];
-            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            char input[WMS_NAME_LEN];
+            s_vision_input(input, sizeof(input), "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
-                if (rc == ERR_OK && code >= 0 && code <= 10) {
+                if (rc == ERR_OK && code >= 0 && code <= 6) {
                     break;
                 } else {
-                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, sizeof(input), "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -1354,7 +1453,7 @@ void s_vision_system(void)
                 break;
             case 2:
                 system("cls");
-                s_vision_input(input, WMS_INPUT_CAP, "输入要筛选的关键字:");
+                s_vision_input(input, sizeof(input), "输入要筛选的关键字:");
                 wh_search(input);
                 system("pause");
                 break;
@@ -1363,8 +1462,8 @@ void s_vision_system(void)
                 printf("输入 <- 返回\n\n");
                 VISION_INPUT(input,WMS_BACK,"请输入仓库编号:")
                 while (1) {
-                    if (wh_search_code(input) != -1) {
-                        s_vision_input(input, WMS_INPUT_CAP, "编号重复, 请重新输入仓库编号:");
+                    if (wh_search_code(input) >= 0) {
+                        s_vision_input(input, sizeof(input), "编号重复, 请重新输入仓库编号:");
                         continue;
                     } else {
                         str_copy(warehouse.code, input, 0, -1);
@@ -1378,7 +1477,7 @@ void s_vision_system(void)
                 VISION_INPUT(input,WMS_BACK,"请输入仓库面积:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "面积应该输入整数, 单位为平方米, 请重新输入仓库编号:");
+                        s_vision_input(input, sizeof(input), "面积应该输入整数, 单位为平方米, 请重新输入仓库编号:");
                         continue;
                     } else {
                         num_parse_int(input, &warehouse.area);
@@ -1387,10 +1486,16 @@ void s_vision_system(void)
                 }
                 VISION_INPUT(input,WMS_BACK,"请输入仓库管理员:")
                 str_copy(warehouse.manager, input, 0, -1);
-                wh_add(&warehouse);
-                printf("录入完毕!\n");
-                printf("\n录入后信息为如下:\n");
-                wh_find(wh_search_code(warehouse.code));
+                if (wh_add(&warehouse) == ERR_OK) {
+                    printf("录入完毕!\n");
+                    printf("\n录入后信息为如下:\n");
+                    int add_row = wh_search_code(warehouse.code);
+                    if (add_row >= 0) {
+                        wh_find(add_row);
+                    }
+                } else {
+                    printf("录入失败\n");
+                }
                 printf("\n");
                 system("pause");
                 break;
@@ -1403,7 +1508,7 @@ void s_vision_system(void)
                         printf("无此编号, 含此关键字有:\n\n");
                         wh_search(input);
                         printf("\n");
-                        s_vision_input(input, WMS_INPUT_CAP, "请输入正确的仓库编号:");
+                        s_vision_input(input, sizeof(input), "请输入正确的仓库编号:");
                         continue;
                     } else {
                         printf("\n以下为 %s 编号的仓库\n", input);
@@ -1420,7 +1525,7 @@ void s_vision_system(void)
                 VISION_INPUT(input,WMS_BACK,"请输入仓库面积:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "面积应该输入整数, 单位为平方米, 请重新输入仓库编号:");
+                        s_vision_input(input, sizeof(input), "面积应该输入整数, 单位为平方米, 请重新输入仓库编号:");
                         continue;
                     } else {
                         num_parse_int(input, &warehouse.area);
@@ -1438,19 +1543,19 @@ void s_vision_system(void)
                 break;
             case 5:
                 system("cls");
-                s_vision_input(input, WMS_INPUT_CAP, "请输入要删除的仓库编号:");
+                s_vision_input(input, sizeof(input), "请输入要删除的仓库编号:");
                 while (1) {
                     if (wh_search_code(input) < 0) {
                         printf("无此编号, 含此关键字有:\n\n");
                         wh_search(input);
                         printf("\n");
-                        s_vision_input(input, WMS_INPUT_CAP, "请输入正确的仓库编号:");
+                        s_vision_input(input, sizeof(input), "请输入正确的仓库编号:");
                         continue;
                     } else {
                         printf("\n");
                         int remove_row = wh_search_code(input);
                         wh_find(remove_row);
-                        s_vision_input(input, WMS_INPUT_CAP, "请确认删除信息(y / n):");
+                        s_vision_input(input, sizeof(input), "请确认删除信息(y / n):");
                         if (str_cmp(input, "y") == 0) {
                             wh_remove(remove_row);
                             printf("\n删除完毕!\n");
@@ -1465,13 +1570,13 @@ void s_vision_system(void)
                 break;
             case 6:
                 system("cls");
-                s_vision_input(input, WMS_INPUT_CAP, "请输入要设定的仓库编号:");
+                s_vision_input(input, sizeof(input), "请输入要设定的仓库编号:");
                 while (1) {
                     if (wh_search_code(input) < 0) {
                         printf("无此编号, 含此关键字有:\n\n");
                         wh_search(input);
                         printf("\n");
-                        s_vision_input(input, WMS_INPUT_CAP, "请输入正确的仓库编号:");
+                        s_vision_input(input, sizeof(input), "请输入正确的仓库编号:");
                         continue;
                     } else {
                         s_set_warehouse_code(input);
@@ -1492,15 +1597,15 @@ void s_vision_system(void)
                 current_page = MAINPAGE;
                 continue;
             }
-            char input[WMS_INPUT_CAP];
-            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            char input[WMS_NAME_LEN];
+            s_vision_input(input, sizeof(input), "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
                 if (rc == ERR_OK && code >= 0 && code <= 10) {
                     break;
                 } else {
-                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, sizeof(input), "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -1521,7 +1626,7 @@ void s_vision_system(void)
                 break;
             case 2:
                 system("cls");
-                s_vision_input(input, WMS_INPUT_CAP, "输入要筛选的关键字:");
+                s_vision_input(input, sizeof(input), "输入要筛选的关键字:");
                 st_search(input, warehouse_code);
                 system("pause");
                 break;
@@ -1535,8 +1640,8 @@ void s_vision_system(void)
                 printf("输入 <- 返回\n\n");
                 VISION_INPUT(input, WMS_BACK, "请输入商品编号:")
                 while (1) {
-                    if (st_search_code(input, warehouse_code) != -1) {
-                        s_vision_input(input, WMS_INPUT_CAP, "编号重复, 请重新输入商品编号:");
+                    if (st_search_code(input, warehouse_code) >= 0) {
+                        s_vision_input(input, sizeof(input), "编号重复, 请重新输入商品编号:");
                         continue;
                     } else {
                         str_copy(stock.code, input, 0, -1);
@@ -1550,7 +1655,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入商品数量:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "数量应该输入整数, 请重新输入商品数量:");
+                        s_vision_input(input, sizeof(input), "数量应该输入整数, 请重新输入商品数量:");
                         continue;
                     } else {
                         num_parse_int(input, &stock.quantity);
@@ -1560,7 +1665,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入预警下限:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "预警下限应该输入整数, 请重新输入预警下限:");
+                        s_vision_input(input, sizeof(input), "预警下限应该输入整数, 请重新输入预警下限:");
                         continue;
                     } else {
                         num_parse_int(input, &stock.low_limit);
@@ -1570,7 +1675,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入预警上限:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "预警上限应该输入整数, 请重新输入预警上限:");
+                        s_vision_input(input, sizeof(input), "预警上限应该输入整数, 请重新输入预警上限:");
                         continue;
                     } else {
                         num_parse_int(input, &stock.high_limit);
@@ -1580,7 +1685,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入商品成本:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "商品成本应该输入整数, 请重新输入商品成本:");
+                        s_vision_input(input, sizeof(input), "商品成本应该输入整数, 请重新输入商品成本:");
                         continue;
                     } else {
                         num_parse_int(input, &stock.purchase_price);
@@ -1590,7 +1695,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入商品单价:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "商品单价应该输入整数, 请重新输入商品单价:");
+                        s_vision_input(input, sizeof(input), "商品单价应该输入整数, 请重新输入商品单价:");
                         continue;
                     } else {
                         num_parse_int(input, &stock.selling_price);
@@ -1600,10 +1705,16 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入商品在仓库中位置:")
                 str_copy(stock.location, input, 0, -1);
                 stock.is_shelved = 0;
-                st_add(&stock, warehouse_code);
-                printf("录入完毕!\n");
-                printf("\n录入后信息为如下:\n");
-                st_find(st_search_code(stock.code, warehouse_code), warehouse_code);
+                if (st_add(&stock, warehouse_code) == ERR_OK) {
+                    printf("录入完毕!\n");
+                    printf("\n录入后信息为如下:\n");
+                    int add_row = st_search_code(stock.code, warehouse_code);
+                    if (add_row >= 0) {
+                        st_find(add_row, warehouse_code);
+                    }
+                } else {
+                    printf("录入失败\n");
+                }
                 printf("\n");
                 system("pause");
                 break;
@@ -1616,7 +1727,7 @@ void s_vision_system(void)
                         printf("无此编号, 含此关键字有:\n\n");
                         st_search(input, warehouse_code);
                         printf("\n");
-                        s_vision_input(input, WMS_INPUT_CAP, "请输入正确的商品编号:");
+                        s_vision_input(input, sizeof(input), "请输入正确的商品编号:");
                         continue;
                     } else {
                         printf("\n以下为 %s 编号的商品\n", input);
@@ -1633,7 +1744,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入商品数量:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "数量应该输入整数, 请重新输入商品数量:");
+                        s_vision_input(input, sizeof(input), "数量应该输入整数, 请重新输入商品数量:");
                         continue;
                     } else {
                         num_parse_int(input, &stock.quantity);
@@ -1643,7 +1754,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入预警下限:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "预警下限应该输入整数, 请重新输入预警下限:");
+                        s_vision_input(input, sizeof(input), "预警下限应该输入整数, 请重新输入预警下限:");
                         continue;
                     } else {
                         num_parse_int(input, &stock.low_limit);
@@ -1653,7 +1764,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入预警上限:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "预警上限应该输入整数, 请重新输入预警上限:");
+                        s_vision_input(input, sizeof(input), "预警上限应该输入整数, 请重新输入预警上限:");
                         continue;
                     } else {
                         num_parse_int(input, &stock.high_limit);
@@ -1663,7 +1774,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入商品成本:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "商品成本应该输入整数, 请重新输入商品成本:");
+                        s_vision_input(input, sizeof(input), "商品成本应该输入整数, 请重新输入商品成本:");
                         continue;
                     } else {
                         num_parse_int(input, &stock.purchase_price);
@@ -1673,7 +1784,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入商品单价:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "商品单价应该输入整数, 请重新输入商品单价:");
+                        s_vision_input(input, sizeof(input), "商品单价应该输入整数, 请重新输入商品单价:");
                         continue;
                     } else {
                         num_parse_int(input, &stock.selling_price);
@@ -1692,19 +1803,19 @@ void s_vision_system(void)
                 break;
             case 6:
                 system("cls");
-                s_vision_input(input, WMS_INPUT_CAP, "请输入要删除的商品编号:");
+                s_vision_input(input, sizeof(input), "请输入要删除的商品编号:");
                 while (1) {
                     if (st_search_code(input, warehouse_code) < 0) {
                         printf("无此编号, 含此关键字有:\n\n");
                         st_search(input, warehouse_code);
                         printf("\n");
-                        s_vision_input(input, WMS_INPUT_CAP, "请输入正确的商品编号:");
+                        s_vision_input(input, sizeof(input), "请输入正确的商品编号:");
                         continue;
                     } else {
                         printf("\n");
                         int remove_row = st_search_code(input, warehouse_code);
                         st_find(remove_row, warehouse_code);
-                        s_vision_input(input, WMS_INPUT_CAP, "请确认删除信息(y / n):");
+                        s_vision_input(input, sizeof(input), "请确认删除信息(y / n):");
                         if (str_cmp(input, "y") == 0) {
                             st_remove(remove_row, warehouse_code);
                             printf("\n删除完毕!\n");
@@ -1737,7 +1848,7 @@ void s_vision_system(void)
                     system("pause");
                     break;
                 }
-                s_vision_input(input, WMS_INPUT_CAP, "请确认按实际数量更新当前仓库库存(y / n):");
+                s_vision_input(input, sizeof(input), "请确认按实际数量更新当前仓库库存(y / n):");
                 if (str_cmp(input, "y") == 0) {
                     if (st_adjust("temp/differ.csv", warehouse_code) == ERR_OK) {
                         printf("\n更新完毕!\n");
@@ -1751,19 +1862,19 @@ void s_vision_system(void)
                 break;
             case 9:
                 system("cls");
-                s_vision_input(input, WMS_INPUT_CAP, "请输入要上架的商品编号:");
+                s_vision_input(input, sizeof(input), "请输入要上架的商品编号:");
                 while (1) {
                     if (st_search_code(input, warehouse_code) < 0) {
                         printf("无此编号, 含此关键字有:\n\n");
                         st_search(input, warehouse_code);
                         printf("\n");
-                        s_vision_input(input, WMS_INPUT_CAP, "请输入正确的商品编号:");
+                        s_vision_input(input, sizeof(input), "请输入正确的商品编号:");
                         continue;
                     } else {
                         printf("\n");
                         int shelve_row = st_search_code(input, warehouse_code);
                         st_find(shelve_row, warehouse_code);
-                        s_vision_input(input, WMS_INPUT_CAP, "请确认上架信息(y / n):");
+                        s_vision_input(input, sizeof(input), "请确认上架信息(y / n):");
                         if (str_cmp(input, "y") == 0) {
                             stock.is_shelved = 1;
                             st_update_shelved(shelve_row, &stock, warehouse_code);
@@ -1780,19 +1891,19 @@ void s_vision_system(void)
                 break;
             case 10:
                 system("cls");
-                s_vision_input(input, WMS_INPUT_CAP, "请输入要下架的商品编号:");
+                s_vision_input(input, sizeof(input), "请输入要下架的商品编号:");
                 while (1) {
                     if (st_search_code(input, warehouse_code) < 0) {
                         printf("无此编号, 含此关键字有:\n\n");
                         st_search(input, warehouse_code);
                         printf("\n");
-                        s_vision_input(input, WMS_INPUT_CAP, "请输入正确的商品编号:");
+                        s_vision_input(input, sizeof(input), "请输入正确的商品编号:");
                         continue;
                     } else {
                         printf("\n");
                         int shelve_row = st_search_code(input, warehouse_code);
                         st_find(shelve_row, warehouse_code);
-                        s_vision_input(input, WMS_INPUT_CAP, "请确认下架信息(y / n):");
+                        s_vision_input(input, sizeof(input), "请确认下架信息(y / n):");
                         if (str_cmp(input, "y") == 0) {
                             stock.is_shelved = 0;
                             st_update_shelved(shelve_row, &stock, warehouse_code);
@@ -1812,15 +1923,15 @@ void s_vision_system(void)
             }
         } else if (current_page == INBOUNDPAGE) {
             menu_print_inbound(warehouse_code);
-            char input[WMS_INPUT_CAP];
-            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            char input[WMS_NAME_LEN];
+            s_vision_input(input, sizeof(input), "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
-                if (rc == ERR_OK && code >= 0 && code <= 9) {
+                if (rc == ERR_OK && code >= 0 && code <= 6) {
                     break;
                 } else {
-                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, sizeof(input), "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -1836,7 +1947,7 @@ void s_vision_system(void)
                 break;
             case 2:
                 system("cls");
-                s_vision_input(input, WMS_INPUT_CAP, "输入要筛选的关键字:");
+                s_vision_input(input, sizeof(input), "输入要筛选的关键字:");
                 ib_search(input, warehouse_code);
                 system("pause");
                 break;
@@ -1845,8 +1956,8 @@ void s_vision_system(void)
                 printf("输入 <- 返回\n\n");
                 VISION_INPUT(input, WMS_BACK, "请输入入库订单编号:")
                 while (1) {
-                    if (ib_search_code(input, warehouse_code) != -1) {
-                        s_vision_input(input, WMS_INPUT_CAP, "编号重复, 请重新输入入库订单编号:");
+                    if (ib_search_code(input, warehouse_code) >= 0) {
+                        s_vision_input(input, sizeof(input), "编号重复, 请重新输入入库订单编号:");
                         continue;
                     } else {
                         str_copy(ib_note.code, input, 0, -1);
@@ -1856,7 +1967,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入订单日期(YYYY-MM-DD):")
                 while (1) {
                     if (date_parse(input, &ib_note.date) != ERR_OK) {
-                        s_vision_input(input, WMS_INPUT_CAP, "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
+                        s_vision_input(input, sizeof(input), "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
                         continue;
                     } else {
                         break;
@@ -1871,7 +1982,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入货物数量:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "数量应该输入整数, 请重新输入货物数量:");
+                        s_vision_input(input, sizeof(input), "数量应该输入整数, 请重新输入货物数量:");
                         continue;
                     } else {
                         num_parse_int(input, &ib_note.goods.quantity);
@@ -1881,7 +1992,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入货物价格:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "价格应该输入整数, 请重新输入货物价格:");
+                        s_vision_input(input, sizeof(input), "价格应该输入整数, 请重新输入货物价格:");
                         continue;
                     } else {
                         num_parse_int(input, &ib_note.goods.price);
@@ -1897,7 +2008,7 @@ void s_vision_system(void)
                             printf("无此编号, 含此关键字有:\n\n");
                             wh_search(input);
                             printf("\n");
-                            s_vision_input(input, WMS_INPUT_CAP, "仓库不存在, 请重新输入入库仓库编号:");
+                            s_vision_input(input, sizeof(input), "仓库不存在, 请重新输入入库仓库编号:");
                             continue;
                         } else {
                             str_copy(ib_note.warehouse_code, input, 0, -1);
@@ -1908,10 +2019,16 @@ void s_vision_system(void)
                     str_copy(ib_note.warehouse_code, warehouse_code, 0, -1);
                 }
                 ib_note.is_checked = 0;
-                ib_create(&ib_note, warehouse_code);
-                printf("录入完毕!\n");
-                printf("\n录入后信息为如下:\n");
-                ib_find(ib_search_code(ib_note.code, warehouse_code), warehouse_code);
+                if (ib_create(&ib_note, warehouse_code) == ERR_OK) {
+                    printf("录入完毕!\n");
+                    printf("\n录入后信息为如下:\n");
+                    int add_row = ib_search_code(ib_note.code, warehouse_code);
+                    if (add_row >= 0) {
+                        ib_find(add_row, warehouse_code);
+                    }
+                } else {
+                    printf("录入失败\n");
+                }
                 printf("\n");
                 system("pause");
                 break;
@@ -1924,7 +2041,7 @@ void s_vision_system(void)
                         printf("无此编号, 含此关键字有:\n\n");
                         ib_search(input, warehouse_code);
                         printf("\n");
-                        s_vision_input(input, WMS_INPUT_CAP, "请输入正确的入库订单编号:");
+                        s_vision_input(input, sizeof(input), "请输入正确的入库订单编号:");
                         continue;
                     } else {
                         printf("\n以下为 %s 编号的入库记录\n", input);
@@ -1937,7 +2054,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入订单日期(YYYY-MM-DD):")
                 while (1) {
                     if (date_parse(input, &ib_note.date) != ERR_OK) {
-                        s_vision_input(input, WMS_INPUT_CAP, "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
+                        s_vision_input(input, sizeof(input), "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
                         continue;
                     } else {
                         break;
@@ -1952,7 +2069,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入货物数量:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "数量应该输入整数, 请重新输入货物数量:");
+                        s_vision_input(input, sizeof(input), "数量应该输入整数, 请重新输入货物数量:");
                         continue;
                     } else {
                         num_parse_int(input, &ib_note.goods.quantity);
@@ -1962,7 +2079,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入货物价格:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "价格应该输入整数, 请重新输入货物价格:");
+                        s_vision_input(input, sizeof(input), "价格应该输入整数, 请重新输入货物价格:");
                         continue;
                     } else {
                         num_parse_int(input, &ib_note.goods.price);
@@ -1978,7 +2095,7 @@ void s_vision_system(void)
                             printf("无此编号, 含此关键字有:\n\n");
                             wh_search(input);
                             printf("\n");
-                            s_vision_input(input, WMS_INPUT_CAP, "仓库不存在, 请重新输入入库仓库编号:");
+                            s_vision_input(input, sizeof(input), "仓库不存在, 请重新输入入库仓库编号:");
                             continue;
                         } else {
                             str_copy(ib_note.warehouse_code, input, 0, -1);
@@ -1997,7 +2114,7 @@ void s_vision_system(void)
                         ib_note.is_checked = 0;
                         break;
                     } else {
-                        s_vision_input(input, WMS_INPUT_CAP, "只能输入 y 或 n, 请重新输入是否审批(y / n):");
+                        s_vision_input(input, sizeof(input), "只能输入 y 或 n, 请重新输入是否审批(y / n):");
                         continue;
                     }
                 }
@@ -2010,19 +2127,19 @@ void s_vision_system(void)
                 break;
             case 5:
                 system("cls");
-                s_vision_input(input, WMS_INPUT_CAP, "请输入要删除的入库订单编号:");
+                s_vision_input(input, sizeof(input), "请输入要删除的入库订单编号:");
                 while (1) {
                     if (ib_search_code(input, warehouse_code) < 0) {
                         printf("无此编号, 含此关键字有:\n\n");
                         ib_search(input, warehouse_code);
                         printf("\n");
-                        s_vision_input(input, WMS_INPUT_CAP, "请输入正确的入库订单编号:");
+                        s_vision_input(input, sizeof(input), "请输入正确的入库订单编号:");
                         continue;
                     } else {
                         printf("\n");
                         int remove_row = ib_search_code(input, warehouse_code);
                         ib_find(remove_row, warehouse_code);
-                        s_vision_input(input, WMS_INPUT_CAP, "请确认删除信息(y / n):");
+                        s_vision_input(input, sizeof(input), "请确认删除信息(y / n):");
                         if (str_cmp(input, "y") == 0) {
                             ib_remove(remove_row, warehouse_code);
                             printf("\n删除完毕!\n");
@@ -2061,15 +2178,15 @@ void s_vision_system(void)
             }
         } else if (current_page == OUTBOUNDPAGE) {
             menu_print_outbound(warehouse_code);
-            char input[WMS_INPUT_CAP];
-            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            char input[WMS_NAME_LEN];
+            s_vision_input(input, sizeof(input), "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
-                if (rc == ERR_OK && code >= 0 && code <= 9) {
+                if (rc == ERR_OK && code >= 0 && code <= 6) {
                     break;
                 } else {
-                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, sizeof(input), "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -2085,7 +2202,7 @@ void s_vision_system(void)
                 break;
             case 2:
                 system("cls");
-                s_vision_input(input, WMS_INPUT_CAP, "输入要筛选的关键字:");
+                s_vision_input(input, sizeof(input), "输入要筛选的关键字:");
                 ob_search(input, warehouse_code);
                 system("pause");
                 break;
@@ -2094,8 +2211,8 @@ void s_vision_system(void)
                 printf("输入 <- 返回\n\n");
                 VISION_INPUT(input, WMS_BACK, "请输入出库订单编号:")
                 while (1) {
-                    if (ob_search_code(input, warehouse_code) != -1) {
-                        s_vision_input(input, WMS_INPUT_CAP, "编号重复, 请重新输入出库订单编号:");
+                    if (ob_search_code(input, warehouse_code) >= 0) {
+                        s_vision_input(input, sizeof(input), "编号重复, 请重新输入出库订单编号:");
                         continue;
                     } else {
                         str_copy(ob_note.code, input, 0, -1);
@@ -2105,7 +2222,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入订单日期(YYYY-MM-DD):")
                 while (1) {
                     if (date_parse(input, &ob_note.date) != ERR_OK) {
-                        s_vision_input(input, WMS_INPUT_CAP, "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
+                        s_vision_input(input, sizeof(input), "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
                         continue;
                     } else {
                         break;
@@ -2120,7 +2237,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入货物数量:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "数量应该输入整数, 请重新输入货物数量:");
+                        s_vision_input(input, sizeof(input), "数量应该输入整数, 请重新输入货物数量:");
                         continue;
                     } else {
                         num_parse_int(input, &ob_note.goods.quantity);
@@ -2130,7 +2247,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入货物价格:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "价格应该输入整数, 请重新输入货物价格:");
+                        s_vision_input(input, sizeof(input), "价格应该输入整数, 请重新输入货物价格:");
                         continue;
                     } else {
                         num_parse_int(input, &ob_note.goods.price);
@@ -2148,7 +2265,7 @@ void s_vision_system(void)
                             printf("无此编号, 含此关键字有:\n\n");
                             wh_search(input);
                             printf("\n");
-                            s_vision_input(input, WMS_INPUT_CAP, "仓库不存在, 请重新输入出库仓库编号:");
+                            s_vision_input(input, sizeof(input), "仓库不存在, 请重新输入出库仓库编号:");
                             continue;
                         } else {
                             str_copy(ob_note.warehouse_code, input, 0, -1);
@@ -2159,10 +2276,16 @@ void s_vision_system(void)
                     str_copy(ob_note.warehouse_code, warehouse_code, 0, -1);
                 }
                 ob_note.is_checked = 0;
-                ob_create(&ob_note, warehouse_code);
-                printf("录入完毕!\n");
-                printf("\n录入后信息为如下:\n");
-                ob_find(ob_search_code(ob_note.code, warehouse_code), warehouse_code);
+                if (ob_create(&ob_note, warehouse_code) == ERR_OK) {
+                    printf("录入完毕!\n");
+                    printf("\n录入后信息为如下:\n");
+                    int add_row = ob_search_code(ob_note.code, warehouse_code);
+                    if (add_row >= 0) {
+                        ob_find(add_row, warehouse_code);
+                    }
+                } else {
+                    printf("录入失败\n");
+                }
                 printf("\n");
                 system("pause");
                 break;
@@ -2175,7 +2298,7 @@ void s_vision_system(void)
                         printf("无此编号, 含此关键字有:\n\n");
                         ob_search(input, warehouse_code);
                         printf("\n");
-                        s_vision_input(input, WMS_INPUT_CAP, "请输入正确的出库订单编号:");
+                        s_vision_input(input, sizeof(input), "请输入正确的出库订单编号:");
                         continue;
                     } else {
                         printf("\n以下为 %s 编号的出库记录\n", input);
@@ -2188,7 +2311,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入订单日期(YYYY-MM-DD):")
                 while (1) {
                     if (date_parse(input, &ob_note.date) != ERR_OK) {
-                        s_vision_input(input, WMS_INPUT_CAP, "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
+                        s_vision_input(input, sizeof(input), "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
                         continue;
                     } else {
                         break;
@@ -2203,7 +2326,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入货物数量:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "数量应该输入整数, 请重新输入货物数量:");
+                        s_vision_input(input, sizeof(input), "数量应该输入整数, 请重新输入货物数量:");
                         continue;
                     } else {
                         num_parse_int(input, &ob_note.goods.quantity);
@@ -2213,7 +2336,7 @@ void s_vision_system(void)
                 VISION_INPUT(input, WMS_BACK, "请输入货物价格:")
                 while (1) {
                     if (!num_is_int(input)) {
-                        s_vision_input(input, WMS_INPUT_CAP, "价格应该输入整数, 请重新输入货物价格:");
+                        s_vision_input(input, sizeof(input), "价格应该输入整数, 请重新输入货物价格:");
                         continue;
                     } else {
                         num_parse_int(input, &ob_note.goods.price);
@@ -2231,7 +2354,7 @@ void s_vision_system(void)
                             printf("无此编号, 含此关键字有:\n\n");
                             wh_search(input);
                             printf("\n");
-                            s_vision_input(input, WMS_INPUT_CAP, "仓库不存在, 请重新输入出库仓库编号:");
+                            s_vision_input(input, sizeof(input), "仓库不存在, 请重新输入出库仓库编号:");
                             continue;
                         } else {
                             str_copy(ob_note.warehouse_code, input, 0, -1);
@@ -2250,7 +2373,7 @@ void s_vision_system(void)
                         ob_note.is_checked = 0;
                         break;
                     } else {
-                        s_vision_input(input, WMS_INPUT_CAP, "只能输入 y 或 n, 请重新输入是否审批(y / n):");
+                        s_vision_input(input, sizeof(input), "只能输入 y 或 n, 请重新输入是否审批(y / n):");
                         continue;
                     }
                 }
@@ -2263,19 +2386,19 @@ void s_vision_system(void)
                 break;
             case 5:
                 system("cls");
-                s_vision_input(input, WMS_INPUT_CAP, "请输入要删除的出库订单编号:");
+                s_vision_input(input, sizeof(input), "请输入要删除的出库订单编号:");
                 while (1) {
                     if (ob_search_code(input, warehouse_code) < 0) {
                         printf("无此编号, 含此关键字有:\n\n");
                         ob_search(input, warehouse_code);
                         printf("\n");
-                        s_vision_input(input, WMS_INPUT_CAP, "请输入正确的出库订单编号:");
+                        s_vision_input(input, sizeof(input), "请输入正确的出库订单编号:");
                         continue;
                     } else {
                         printf("\n");
                         int remove_row = ob_search_code(input, warehouse_code);
                         ob_find(remove_row, warehouse_code);
-                        s_vision_input(input, WMS_INPUT_CAP, "请确认删除信息(y / n):");
+                        s_vision_input(input, sizeof(input), "请确认删除信息(y / n):");
                         if (str_cmp(input, "y") == 0) {
                             ob_remove(remove_row, warehouse_code);
                             printf("\n删除完毕!\n");
@@ -2319,15 +2442,15 @@ void s_vision_system(void)
                 current_page = MAINPAGE;
                 continue;
             }
-            char input[WMS_INPUT_CAP];
-            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            char input[WMS_NAME_LEN];
+            s_vision_input(input, sizeof(input), "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
-                if (rc == ERR_OK && code >= 0 && code <= 9) {
+                if (rc == ERR_OK && code >= 0 && code <= 3) {
                     break;
                 } else {
-                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, sizeof(input), "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -2337,7 +2460,9 @@ void s_vision_system(void)
                 break;
             case 1:
                 system("cls");
-                rp_print_stock(warehouse_code);
+                if (rp_print_stock(warehouse_code) != ERR_OK) {
+                    printf("报表生成失败\n");
+                }
                 system("pause");
                 break;
             case 2:
@@ -2348,7 +2473,7 @@ void s_vision_system(void)
                     VISION_INPUT(input, WMS_BACK, "请输入开始日期(YYYY-MM-DD):")
                     while (1) {
                         if (date_parse(input, &date_left) != ERR_OK) {
-                            s_vision_input(input, WMS_INPUT_CAP, "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
+                            s_vision_input(input, sizeof(input), "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
                             continue;
                         } else {
                             break;
@@ -2357,13 +2482,18 @@ void s_vision_system(void)
                     VISION_INPUT(input, WMS_BACK, "请输入结束日期(YYYY-MM-DD):")
                     while (1) {
                         if (date_parse(input, &date_right) != ERR_OK) {
-                            s_vision_input(input, WMS_INPUT_CAP, "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
+                            s_vision_input(input, sizeof(input), "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
                             continue;
                         } else {
                             break;
                         }
                     }
-                    rp_print_order(warehouse_code, date_left, date_right);
+                    if (date_left.year * 10000 + date_left.month * 100 + date_left.day >
+                        date_right.year * 10000 + date_right.month * 100 + date_right.day) {
+                        printf("参数错误: 开始日期晚于结束日期\n");
+                    } else if (rp_print_order(warehouse_code, date_left, date_right) != ERR_OK) {
+                        printf("报表生成失败\n");
+                    }
                     system("pause");
                     break;
                 }
@@ -2375,7 +2505,7 @@ void s_vision_system(void)
                     VISION_INPUT(input, WMS_BACK, "请输入开始日期(YYYY-MM-DD):")
                     while (1) {
                         if (date_parse(input, &date_left) != ERR_OK) {
-                            s_vision_input(input, WMS_INPUT_CAP, "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
+                            s_vision_input(input, sizeof(input), "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
                             continue;
                         } else {
                             break;
@@ -2384,13 +2514,18 @@ void s_vision_system(void)
                     VISION_INPUT(input, WMS_BACK, "请输入结束日期(YYYY-MM-DD):")
                     while (1) {
                         if (date_parse(input, &date_right) != ERR_OK) {
-                            s_vision_input(input, WMS_INPUT_CAP, "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
+                            s_vision_input(input, sizeof(input), "日期格式错误, 请重新输入订单日期(YYYY-MM-DD):");
                             continue;
                         } else {
                             break;
                         }
                     }
-                    rp_print_goods(warehouse_code, date_left, date_right);
+                    if (date_left.year * 10000 + date_left.month * 100 + date_left.day >
+                        date_right.year * 10000 + date_right.month * 100 + date_right.day) {
+                        printf("参数错误: 开始日期晚于结束日期\n");
+                    } else if (rp_print_goods(warehouse_code, date_left, date_right) != ERR_OK) {
+                        printf("报表生成失败\n");
+                    }
                     system("pause");
                     break;
                 }
@@ -2400,14 +2535,14 @@ void s_vision_system(void)
         } else if (current_page == USERPAGE) {
             menu_print_user(warehouse_code);
             char input[WMS_INPUT_CAP];
-            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            s_vision_input(input, sizeof(input), "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
                 if (rc == ERR_OK && code >= 0 && code <= 6) {
                     break;
                 } else {
-                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, sizeof(input), "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -2466,13 +2601,12 @@ void s_vision_system(void)
                     VISION_INPUT(warehouse_code_input, WMS_BACK, "\n输入仓库编号:")
                     VISION_INPUT(password, WMS_BACK, "\n输入仓库管理员密码:")
                     str_format(input, WMS_INPUT_CAP, "申请仓库管理员进行登入,%s,%s", name, warehouse_code_input);
-                    char real_password[WMS_PASSWORD_LEN];
+                    char real_password[WMS_INPUT_CAP];
                     user_encipher(real_password, input);
                     if (str_cmp(password, real_password) == 0) {
                         enum USER user_temp = user;
                         user = USR_KEEPER;
                         if (user_login(warehouse_code_input) == ERR_INVALID_ARG) {
-                            printf("%d\n", wh_search_code(warehouse_code_input));
                             user = user_temp;
                             printf("仓库不存在!\n");
                         } else {
@@ -2499,7 +2633,7 @@ void s_vision_system(void)
                     VISION_INPUT(warehouse_code_input, WMS_BACK, "\n输入仓库编号:")
                     VISION_INPUT(password, WMS_BACK, "\n输入仓库审核员密码:")
                     str_format(input, WMS_INPUT_CAP, "申请仓库审核员进行登入,%s,%s", name, warehouse_code_input);
-                    char real_password[WMS_PASSWORD_LEN];
+                    char real_password[WMS_INPUT_CAP];
                     user_encipher(real_password, input);
                     if (str_cmp(password, real_password) == 0) {
                         enum USER user_temp = user;
@@ -2526,7 +2660,7 @@ void s_vision_system(void)
                     VISION_INPUT(name, WMS_BACK, "\n输入仓库管理员姓名:")
                     VISION_INPUT(warehouse_code_input, WMS_BACK, "\n输入仓库编号:")
                     str_format(input, WMS_INPUT_CAP, "申请仓库管理员进行登入,%s,%s", name, warehouse_code_input);
-                    char real_password[WMS_PASSWORD_LEN];
+                    char real_password[WMS_INPUT_CAP];
                     user_encipher(real_password, input);
                     printf("密码为:\n%s\n\n", real_password);
                     system("pause");
@@ -2541,7 +2675,7 @@ void s_vision_system(void)
                     VISION_INPUT(name, WMS_BACK, "\n输入仓库审核员姓名:")
                     VISION_INPUT(warehouse_code_input, WMS_BACK, "\n输入仓库编号:")
                     str_format(input, WMS_INPUT_CAP, "申请仓库审核员进行登入,%s,%s", name, warehouse_code_input);
-                    char real_password[WMS_PASSWORD_LEN];
+                    char real_password[WMS_INPUT_CAP];
                     user_encipher(real_password, input);
                     printf("密码为:\n%s\n\n", real_password);
                     system("pause");
@@ -2552,15 +2686,15 @@ void s_vision_system(void)
             }
         } else if (current_page == BACKUPPAGE) {
             menu_print_backup(warehouse_code);
-            char input[WMS_INPUT_CAP];
-            s_vision_input(input, WMS_INPUT_CAP, "\n请输入功能对应的序号:");
+            char input[WMS_NAME_LEN];
+            s_vision_input(input, sizeof(input), "\n请输入功能对应的序号:");
             int code;
             while (1) {
                 int rc = num_parse_int(input, &code);
                 if (rc == ERR_OK && code >= 0 && code <= 4) {
                     break;
                 } else {
-                    s_vision_input(input, WMS_INPUT_CAP, "\n输入非法, 请重新输入功能对应的序号:");
+                    s_vision_input(input, sizeof(input), "\n输入非法, 请重新输入功能对应的序号:");
                     continue;
                 }
             }
@@ -2588,9 +2722,12 @@ void s_vision_system(void)
                 system("pause");
                 break;
             case 3:
-                bak_create();
                 system("cls");
-                printf("备份保存成功\n\n");
+                if (bak_create() == ERR_OK) {
+                    printf("备份保存成功\n\n");
+                } else {
+                    printf("备份保存失败\n\n");
+                }
                 system("pause");
                 break;
             case 4:

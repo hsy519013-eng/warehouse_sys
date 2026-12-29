@@ -34,12 +34,14 @@ int table_parse_head(Table *table, const char *raw)
     while(1) {
         int comma_ind = str_find(raw + find_start, ",");
         if (comma_ind >= 0) {
-            str_copy(table->th[table->column++], raw, find_start, find_start + comma_ind - 1);
+            int end = (comma_ind >= WMS_TABLE_LEN) ? find_start + WMS_TABLE_LEN - 2 : find_start + comma_ind - 1;
+            str_copy(table->th[table->column++], raw, find_start, end);
             find_start += comma_ind + 1;
         } else {
             comma_ind = str_find(raw + find_start, "\n");
             if (comma_ind >= 0) {
-                str_copy(table->th[table->column++], raw, find_start, find_start + comma_ind - 1);
+                int end = (comma_ind >= WMS_TABLE_LEN) ? find_start + WMS_TABLE_LEN - 2 : find_start + comma_ind - 1;
+                str_copy(table->th[table->column++], raw, find_start, end);
                 break;
             } else {
                 return ERR_BUF_SMALL;
@@ -71,7 +73,8 @@ int table_parse_row(Table *table, const char *raw)
                 continue;
             }
         }
-        str_copy(table->td[table->data_row][i], raw, find_start, find_start + comma_ind - 1);
+        int end = (comma_ind >= WMS_TABLE_LEN) ? find_start + WMS_TABLE_LEN - 2 : find_start + comma_ind - 1;
+        str_copy(table->td[table->data_row][i], raw, find_start, end);
         find_start += comma_ind + 1;
     }
     table->data_row++;
@@ -101,7 +104,8 @@ int table_parse_update_row(Table *table, const char *raw, int row)
                 continue;
             }
         }
-        str_copy(table->td[row][i], raw, find_start, find_start + comma_ind - 1);
+        int end = (comma_ind >= WMS_TABLE_LEN) ? find_start + WMS_TABLE_LEN - 2 : find_start + comma_ind - 1;
+        str_copy(table->td[row][i], raw, find_start, end);
         find_start += comma_ind + 1;
     }
     return ERR_OK;
@@ -169,7 +173,7 @@ int table_print_row(const Table *table, int row, int table_width)
  */
 int table_print_splitline(const Table *table, int table_width)
 {
-    char *splitline = (char*)malloc(sizeof(char) * table->column * (WMS_TABLE_WIDTH + 1) + 1);
+    char *splitline = (char*)malloc(sizeof(char) * table->column * (table_width + 1) + 1);
     if (splitline == NULL) {
         return ERR_NO_MEM;
     }
@@ -348,32 +352,4 @@ int table_print_cols_with_index(const Table *table, int table_width, ...)
     free(print_table);
     print_table = NULL;
     return rc;
-}
-
-/**
- * @brief  按列名定位列，收集该列各数据行的行下标到 column_list 并统计行数。
- * @param[in]  table        目标表
- * @param[in]  column_name  列名，与 table->th[] 中的表头比对
- * @param[out] column_list  接收命中行下标的数组，由调用方分配
- * @param[out] rows         接收命中行数
- * @return  待实现；约定成功返回 ERR_OK，参数为空返回 ERR_NULL_PTR
- * @note    当前函数体为空，尚未实现，调用前需先补全。
- */
-int table_get_column_by_name(const Table *table, const char *column_name, int column_list[], int *rows)
-{
-
-}
-
-/**
- * @brief  按列下标定位列，收集该列各数据行的行下标到 column_list 并统计行数。
- * @param[in]  table        目标表
- * @param[in]  column_ind   列下标（0 起）
- * @param[out] column_list  接收命中行下标的数组，由调用方分配
- * @param[out] rows         接收命中行数
- * @return  待实现；约定成功返回 ERR_OK，参数为空返回 ERR_NULL_PTR
- * @note    当前函数体为空，尚未实现，调用前需先补全。
- */
-int table_get_column_by_index(const Table *table, int column_ind, int column_list[], int *rows)
-{
-
 }

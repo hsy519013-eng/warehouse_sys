@@ -42,12 +42,16 @@ int log_init(const char *log_path)
  * @param[in]  p_note    附注，为 NULL 时记为"-"
  * @return  ERR_OK 已写入；ERR_BAD_STATE p_func 为 NULL
  * @note    降级到 stderr 时只写时间与附注，不写函数名与错误码：
- *          stderr 上没有锁定日志格式的必要，少这一层反而更好读。
+ *          stderr 上没有锁定日志格式的必要，少这一层反而更好读；
+ *          未调用 log_init 时按降级模式写入 stderr。
  */
 int log_save(const char *p_func, int line, int err_code, const char *p_note)
 {
     if (p_func == NULL) {
         return ERR_BAD_STATE;
+    }
+    if (g_log_fp == NULL) {
+        g_log_fp = stderr;
     }
     time_t now = time(NULL);
     char time_text[30];

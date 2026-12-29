@@ -5,7 +5,9 @@
  * @date    2026-12-04
  * @version 1.0.0
  * @note    规范（七）规定：输出对齐一律交给本模块，业务代码里禁止手写空格拼对齐，
- *          否则改列宽要改几十处。列宽上限 80 列，因为要留在 78 列控制台里（总则 4）。
+ *          否则改列宽要改几十处。每列显示宽度由调用方经 table_width 传入（业务代码常用
+ *          8 或 20，不得超过 WMS_TABLE_WIDTH=32）；分隔线长度为 (table_width+1)×列数，
+ *          当前未把总宽度限制在 78 列以内。
  */
 
 #ifndef WMS_TABLE_H
@@ -24,7 +26,5 @@ int table_print_all(const Table *table, int table_width);
 int table_print_all_by_keywords(const Table *table, const char *keywords, int table_width);
 int table_print_cols(const Table *table, int table_width, ...);
 int table_print_cols_with_index(const Table *table, int table_width, ...);
-int table_get_column_by_name(const Table *table, const char *column_name, int column_list[], int *rows);
-int table_get_column_by_index(const Table *table, int column_ind, int column_list[], int *rows);
 
 #endif /* WMS_TABLE_H */

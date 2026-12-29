@@ -4,16 +4,9 @@
  * @author  赵敏
  * @date    2026-12-04
  * @version 1.0.0
- * @note    本文件包含 stock.h：出库过账要扣减库存，属规范（五）6 允许的被调模块依赖。
+ * @note    本文件包含 stock.h 但目前没有调用任何 st_ 函数：出库审核（ob_check）只改写
+ *          单据的 OB_IS_CHECKED 列，尚未扣减库存，过账逻辑留待后续实现。
  */
-
-
-
-/* TODO([姓名], 2026-12-04): 按 outbound.h 登记的清单实现函数体。
- *   ob_commit 扣减前先查可用量，不足返回 ERR_STOCK_SHORT 且不写任何一行（先校验后落库）；
- *   「拣货」「发货」暂不单独立函数，按状态推进处理，避免引入 pick / ship 这类白名单外动词。 */
-
- 
 
 #include "outbound.h"
 
@@ -260,9 +253,10 @@ int ob_list(const char *warehouse_code)
 }
 
 /**
- * @brief  列出所有未审批（is_checked 为 0，即「否」）的出库记录；warehouse_code 非 NULL 时只列该仓库。
+ * @brief  列出所有未审批（is_checked 为「否」）的出库记录；warehouse_code 非 NULL 时只列该仓库。
  * @param[in]  warehouse_code  仓库编号；为 NULL 时列出全部
- * @return  ERR_OK 有未审批记录；-1 无未审批记录；ERR_NO_MEM 表分配失败；其余为 csv_load 返回码
+ * @return  ERR_OK 有未审批记录并已打印；-1 无未审批记录（已打印提示）；ERR_NO_MEM 表分配失败；
+ *          其余为 csv_load 返回码
  * @note    同时满足「否」与仓库过滤时才打印，第一行命中时才打印表头；全部命中为空时输出提示。
  */
 int ob_list_unchecked(const char *warehouse_code)

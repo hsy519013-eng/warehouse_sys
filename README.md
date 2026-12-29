@@ -1,132 +1,263 @@
-# 参考骨架：仓库管理信息系统（K&R 命名规范）
+# 仓库管理信息系统（WMS）
 
-本目录只放**骨架**：文件头注释、该文件特有的命名约定与待登记标识清单、必要的 include、头文件卫哨。
-**不含**任何函数实现、变量定义、结构体成员、枚举取值与业务流程。编码时按各 `.h` 顶部注释块列出的
-「待登记清单」逐项实现，不要另起别名——清单就是名字的定案，改动要先进变更记录。
+用 C99 编写的控制台仓库管理程序。程序有两个入口：`--visionable` 进入的交互式可视化菜单，以及 `-wh / -ib / -ob / -s / -rp / -bk / -u` 命令行子命令。业务数据以 CSV 文件保存在 `csv/`，运行时状态与中间文件在 `temp/`，备份在 `backup/`。
 
-判据只有一份：`knr-style-guide.md`（表 10-3 命名规则为主，其余条款按需引用）。
-
----
+> 仅支持 Windows：清屏用 `cls`、暂停用 `pause`，备份与备份列表用 `system()` 调 `mkdir / copy / dir / rmdir`，身份文件路径写作 `.\temp\user.bin`。
+> 源码与数据文件均为 GBK 编码，请在简体中文代码页的控制台运行；用 VS Code 打开时需按 GBK 重新打开。
 
 ## 一、目录结构
 
 ```
-参考/
-├── main.c                  程序入口（装配层，不属公共层也不属业务层）
-├── README.md               本文件
-├── common/                 公共层：不含任何业务概念
-│   ├── types.h             跨层共享类型清单
-│   ├── config.h            编译期常量 + 权限宏（WMS_ / PERM_）
-│   ├── error_code.h        全局返回码（ERR_）
-│   ├── error_msg.h/.c      错误码 → 面向用户的中文短句（err_）
-│   ├── log.h/.c            面向排查的运行日志（log_）
-│   ├── csv.h/.c            CSV 整表读写（csv_）
-│   ├── table.h/.c          控制台表格输出（table_）
-│   ├── pager.h/.c          列表分页（pager_）
-│   ├── str.h/.c            字符串工具（str_）
-│   └── num.h/.c            数值解析与格式化（num_）
-└── biz/                    业务层：一个模块一套前缀
-    ├── warehouse.h/.c      需求 A 仓库信息管理      wh_
-    ├── stock.h/.c          需求 B 库存管理          st_
-    ├── order.h/.c          需求 C 订单管理          od_
-    ├── inbound.h/.c        需求 D 入库管理          ib_
-    ├── outbound.h/.c       需求 E 出库管理          ob_
-    ├── report.h/.c         需求 F 报表统计          rp_
-    ├── cfg.h/.c            需求 G-2/G-3 参数与备份  cfg_
-    └── user.h/.c           需求 G-1 用户与角色权限  usr_
+warehouse_sys/
+├── main.c                 入口：命令行解析（s_console_parse）+ 可视化界面（s_vision_system）
+├── README.md
+├── warehouseSYS.exe       编译产物（需自行编译生成）
+├── warehouse_sys.log      运行日志（追加写入）
+├── .vscode/               编译与调试配置（tasks.json / launch.json）
+├── common/                公共层：不含业务概念
+│   ├── types.h            跨层共享类型：Date、Warehouse、StockItem、Goods、InboundNote、OutboundNote、Table、enum Page
+│   ├── config.h           编译期常量与文件路径宏（WMS_）
+│   ├── error_code.h       全局返回码（ERR_）
+│   ├── error_msg.h/.c     返回码 → 中文短句（err_）
+│   ├── log.h/.c           运行日志（log_）
+│   ├── csv.h/.c           整表 CSV 读写（csv_）
+│   ├── table.h/.c         CSV 行解析与控制台表格打印（table_）
+│   ├── str.h/.c           字符串工具（str_）
+│   ├── num.h/.c           数值解析与比较（num_）
+│   ├── date.h/.c          日期校验 / 解析 / 格式化（date_）
+│   └── menu.h/.c          各页面菜单打印（menu_）
+├── biz/                   业务层
+│   ├── warehouse.h/.c     仓库信息管理           wh_
+│   ├── stock.h/.c         库存管理               st_
+│   ├── inbound.h/.c       入库单管理             ib_
+│   ├── outbound.h/.c      出库单管理             ob_
+│   ├── report.h/.c        库存 / 订单 / 商品报表 rp_
+│   ├── backup.h/.c        数据备份、恢复与删除   bak_
+│   └── user.h/.c          身份状态与访问密码     user_ / enum USER
+├── csv/                   业务数据表
+├── temp/                  运行时状态与中间文件
+├── backup/                备份目录（每份备份一个 YYYY-MM-DD-HH-MM-SS 目录）
+└── warehouse_sys.log
 ```
 
----
+## 二、编译与运行
 
-## 二、模块前缀账本（定稿）
+环境：Windows + MinGW gcc（C99）。
 
-| 前缀 | 模块 | 文件 | 需求 | 备注 |
-|---|---|---|---|---|
-| `wh_` | 仓库信息 | `biz/warehouse.c` | A | 类型 `Warehouse` |
-| `st_` | 库存 | `biz/stock.c` | B | 盘点用 `scan`，不用 `check` |
-| `od_` | 订单 | `biz/order.c` | C | 审批归订单，见第四节第 1 条 |
-| `ib_` | 入库 | `biz/inbound.c` | D | 枚举 `IB_*` |
-| `ob_` | 出库 | `biz/outbound.c` | E | 原账本误记为 `od_`，已修正 |
-| `rp_` | 报表 | `biz/report.c` | F | 四类报表，超 600 行按子功能拆 |
-| `cfg_` | 系统参数/备份 | `biz/cfg.c` | G-2 G-3 | 原 `sysconf` 改名 |
-| `usr_` | 用户与权限 | `biz/user.c` | G-1 | 从 `sysconf` 独立 |
-| `csv_` `table_` `pager_` `str_` `num_` `log_` `err_` | 公共层 | `common/*.c` | —— | 与业务层不得互相借前缀 |
-| `ERR_` `WMS_` `PERM_` | 域前缀 | 头文件宏与枚举 | —— | **不是模块前缀**，不随模块增减而改 |
+```bash
+# 在项目根目录执行（或 VS Code 中 Ctrl+Shift+B，任务定义见 .vscode/tasks.json）
+gcc -std=c99 -I. -Icommon -Ibiz common/*.c biz/*.c main.c -o warehouseSYS.exe
+```
 
-`ERR_` / `WMS_` / `PERM_` 是横跨全项目的域前缀。即使已有 `usr_` 模块，权限宏仍写
-`PERM_OD_APPROVE`，不得改成 `USR_OD_APPROVE`。——这是最容易做错的一处。
+程序内部所有数据路径都是相对路径（`csv/...`、`temp/...`、`backup/...`），**必须在项目根目录下运行**。
 
----
+```bash
+warehouseSYS.exe --help                       # 总帮助
+warehouseSYS.exe --version                    # 版本号
+warehouseSYS.exe --visionable                 # 进入可视化界面
+warehouseSYS.exe --test                       # 进入可视化界面，退出后暂停
+warehouseSYS.exe -u --status                  # 查看当前身份
+warehouseSYS.exe -s --list -a                 # 按当前仓库查看库存
+warehouseSYS.exe -rp --order 2026-11-01 2026-11-30
+```
 
-## 三、与现有项目的改名对照
+`temp/user.bin` 记录上次设定的身份（角色密文 + 绑定仓库编号），每次启动 `user_check` 读回，所以设定一次身份后后续命令都以该身份执行。
 
-| 现有文件 | 参考骨架中的位置 | 原因（条款） |
+## 三、数据文件
+
+### csv/（列顺序即代码中枚举的下标）
+
+| 文件 | 列 |
+|---|---|
+| `csv/warehouse.csv` | 仓库编码, 仓库名称, 仓库位置, 仓库面积, 仓库管理员 |
+| `csv/stockitem.csv` | 商品编号, 商品名称, 商品规格, 商品数量, 预警下限, 预警上限, 商品成本, 商品单价, 商品所在仓库编号, 商品在仓库中位置, 是否已上架（1/0） |
+| `csv/inbound.csv` | 订单编号, 订单日期（YYYY-MM-DD）, 供应商名称, 货物名称, 货物规格, 货物数量, 货物价格, 入库审查员, 入库仓库编号, 是否审批（是/否） |
+| `csv/outbound.csv` | 订单编号, 订单日期（YYYY-MM-DD）, 客户用户名, 货物名称, 货物规格, 货物数量, 货物价格, 出库审查员, 收货地址, 出库仓库编号, 是否审批（是/否） |
+
+CSV 无转义规则：字段内不得出现逗号与换行，单行长度不超过 511 字节；单表数据行上限为 `WMS_MAX_LINES`（512）。
+
+### temp/ 与 backup/
+
+| 路径 | 说明 |
+|---|---|
+| `temp/user.bin` | 身份状态：第一行为角色密文（`USR_ADMIN` / `USR_KEEPER` / `USR_AUDITOR` / `USR_GUEST` 经 `user_encipher` 变换）；第二行为绑定仓库编号（仓库管理员、仓库审核员必有；管理员设过当前仓库时才有） |
+| `temp/differ.csv` | 核对结果（编号,系统数量,实际数量），`-s --check` 与可视化的核对 / 更新生成 |
+| `temp/goods_report.csv` | 商品报表中间文件（每次执行商品报表覆盖） |
+| `temp/dir_temp.csv` | 备份列表导出文件（由 `dir /b` 生成） |
+| `temp/W010核对.csv` | 校验文件示例：首行表头，第一列商品编号、第二列实际数量 |
+| `backup/<YYYY-MM-DD-HH-MM-SS>/` | 一份备份，内容是备份时刻的全部 `csv/*.csv` |
+| `warehouse_sys.log` | 启动、备份等事件的日志，每次运行追加 |
+
+## 四、身份与权限
+
+四种身份（`enum USER`）：访客 `USR_GUEST`、管理员 `USR_ADMIN`、仓库管理员 `USR_KEEPER`、仓库审核员 `USR_AUDITOR`。
+
+**当前仓库**：仓库管理员、仓库审核员在设定身份时绑定仓库；管理员可用 `-wh --nowcode [仓库编码]` 或可视化"设定当前仓库"设置（也可以不设）；访客没有当前仓库。当前仓库为空的员工身份，在 `-ib / -ob` 下查看的是全部仓库的记录（录入、修改时需显式给出仓库编号），在 `-s / -rp` 下会被提示"请先设置当前仓库"。
+
+### 可视化界面
+
+| 页面 | 允许进入的身份 | 页面内再限制 |
 |---|---|---|
-| `biz/page_manage.c` | `common/pager.c` | `manage` 不在白名单（表 10-3 函数行）；需求 A–H 无对应功能，不成立为业务模块 |
-| `biz/sysconf.c` | `biz/cfg.c` + 新建 `biz/user.c` | `sysconf` 与 POSIX `<unistd.h>` 标准函数同名；且一名盖住参数、备份、用户三职 |
-| `public/error_handle.c` | `common/error_msg.c` + `common/log.c` | `handle` 不在白名单；表 10-6「文案分层」要求 msg 与 log 分开 |
-| `public/utils.c` | `common/str.c` + `common/num.c` | （五）4 禁公共大杂烩；`util_` 前缀等于无前缀 |
-| `public/config.h` | `common/config.h`（职责收窄为编译期宏） | 与 `sysconf` 一义多名，划清后运行期参数归 `cfg.h` |
-| `public/` | `common/` | 规范正文一律称「公共层」（惯例建议，非硬规则） |
-| `warehouseSYS.exe` | `warehouse_sys.exe` | 反面模式 #9 大小写漂移 |
-| `main.c`（在 public 下） | 项目根 | 入口不属于公共层（分层问题，仅提示，不在命名职责内） |
+| 1 仓库信息管理 | 管理员 | — |
+| 2 库存管理 | 管理员、仓库管理员、仓库审核员 | 录入/修改/删除/更新数量/上架/下架（4~6、8~10）仅管理员、仓库管理员 |
+| 3 入库订单管理 | 管理员、仓库管理员、仓库审核员 | — |
+| 4 出库订单管理 | 管理员、仓库管理员、仓库审核员 | — |
+| 5 报表统计 | 管理员、仓库管理员、仓库审核员 | — |
+| 6 用户与权限 | 全部身份 | 查看仓库管理员 / 仓库审核员密码（5、6）仅管理员 |
+| 7 数据与备份 | 管理员 | — |
 
----
+### 命令行
 
-## 四、规范内部不一致登记（编码前必须裁决）
+| 命令 | 允许的身份 |
+|---|---|
+| `--version` `--help` `--visionable` `--test` | 全部身份 |
+| `-wh --warehouse` / `-w` | 管理员、仓库管理员、仓库审核员 |
+| `-wh` 其余子命令（含 `--nowcode`） | 仅管理员 |
+| `-bk`（全部子命令） | 仅管理员 |
+| `-u --help` `--status` `--setadmin` `--setkeeper` `--setauditor` `--setguest` | 全部身份 |
+| `-u --getkeeper` `--getauditor` | 仅管理员 |
+| `-ib` / `-ob` 的 `--help` `--add` | 全部身份 |
+| `-ib` / `-ob` 的 `--list` `--remove` `--change` `--check` | 管理员、仓库管理员、仓库审核员 |
+| `-s` 的 `--help` `--list` `--check [文件]` | 管理员、仓库管理员、仓库审核员 |
+| `-s` 的 `--add` `--remove` `--change` `--check -c` `--shelf` | 管理员、仓库管理员 |
+| `-rp`（整组） | 管理员、仓库管理员、仓库审核员 |
 
-以下五处是**规范自身**的矛盾或与常规命名空间的冲突，不是使用者的错。按下列处置执行，
-并登记到 `00-文档/04-变更记录.md`（格式：日期 / 涉及文件 / 原设计 / 现做法 / 原因 / 影响范围）。
+无权时打印"权限不足"。缺少参数打印"缺少参数"并附用法，参数格式或取值非法打印"参数错误"。
 
-1. **`od_` 归属冲突。** `naming-rules.md` 的示例账本把 `od_` 记在 `biz_outbound.c`（出库）名下；
-   但表 10-3 的宏正例 `PERM_OD_APPROVE` 是审批，出库单只有「审核」没有「审批」，该宏只可能属订单。
-   **处置：`od_` = 订单，`ob_` = 出库。** 依据是语义证据强于示例账本。
+### 访问密码
 
-2. **表 10-3 的函数正例 `ib_shelve` 中，`shelve` 不在同表白名单内**（白名单 22 个动词无此项）。
-   **处置：上架含状态推进 + 写库存，统一用 `ib_commit`。** 确需与过账区分时，先把 `shelve`
-   登记为白名单扩展并注明理由，不得直接取名 `ib_shelve` 了事。
+- 管理员密码由内置口令 `我要申请管理员进行登入,请给我adminkey` 经 `user_encipher` 得到。
+- 仓库管理员 / 仓库审核员密码由 `申请仓库管理员进行登入,<姓名>,<仓库编号>` / `申请仓库审核员进行登入,<姓名>,<仓库编号>` 经 `user_encipher` 得到；管理员可用 `-u --getkeeper [姓名] [仓库编号]`、`-u --getauditor [姓名] [仓库编号]` 取得该密码再交给本人。
+- 身份设定成功后写回 `temp/user.bin`，同时更新进程内 `warehouse_code`。
 
-3. **表 10-3 的函数正例 `st_warn_scan` 语序是「前缀\_名词\_动词」，与同表规则的「前缀\_动词\_名词」
-   及 `wh_add` / `od_commit` 等实例不符。** **处置：按规则取 `st_scan_warn`。** 待规范修订后统一。
+## 五、命令行参考
 
-4. **规范正文已给定、但动词不在白名单的固定名**：`str_trim`（（七）正文「读一行用 `fgets` +
-   `str_trim`」）、`num_parse_long`（（七）正文）、`csv_free`（（六）「`csv_load` 成功必须对应
-   `csv_free`」）。这三个是规范**直接指定**的名字，照用，不视为违规；但**不得以它们为先例**
-   再扩展新的白名单外动词。
+### -wh 仓库信息
 
-5. **白名单缺口（生命周期类与具体业务动作）**：`close` / `free` 这类资源释放动词，以及
-   `pick` / `ship` / `shelve` / `push` / `send` 这类具体业务动作，都不在表 10-3 的 22 个
-   白名单动词内。处置顺序是固定的：
-   a) **能改写成白名单动词的一律改写**：上架 → `ib_commit`，拣货 / 发货 → `ob_commit`，
-      查询 → `find` / `list`。这一步不允许跳过。
-   b) **改写后语义会撒谎的，才登记为白名单扩展**，并在变更记录写明「原名 / 拟用名 /
-      为何无法改写 / 影响文件」。本骨架中只有 `log_close` 属此类——把「关闭句柄」说成
-      `log_save` 会让读者以为在写盘，这比违规更坏。它与 `csv_free` 同性质。
+```
+-wh --list   -l  -a                 列出全部仓库
+-wh --list   -l  -s [关键字]        按关键字筛选仓库
+-wh --add    -a  [仓库编码] [仓库名称] [仓库位置] [仓库面积] [仓库管理员]
+-wh --remove -r  [仓库编码]
+-wh --change -c  [仓库编码] [-name|-location|-area|-manager 新值] ...
+-wh --warehouse -w                  查看当前仓库
+-wh --nowcode [仓库编码]            设置当前仓库（管理员）
+```
 
-6. **`sysconf` 撞 POSIX 标准函数名** `long sysconf(int name)`。任何文件一旦包含 `<unistd.h>`
-   就有撞名风险，且报错信息极难定位。**处置：改 `cfg_`。**
+`--change` 的字段名必须带 `-`，可一次给多组；`-wh --add` 后会用 `wh_find` 打印录入结果。
 
----
+### -u 身份
 
-## 五、本骨架不含的内容（刻意留空）
+```
+-u --status
+-u --setadmin   [密码]
+-u --setkeeper  [姓名] [仓库编号] [密码]
+-u --setauditor [姓名] [仓库编号] [密码]
+-u --setguest
+-u --getkeeper  [姓名] [仓库编号]        （管理员）
+-u --getauditor [姓名] [仓库编号]        （管理员）
+```
 
-- 无函数实现、无函数原型（原型与实现随编码一并落地，避免 `.h` 与 `.c` 两处维护同一段话，见表 10-4）
-- 无变量定义、无结构体成员、无枚举取值
-- 无业务流程、无错误码具体数值（编号为建议值，编码时定稿）
-- `.c` 里只有 `#include` 与 `TODO(姓名, 日期)` 占位，符合表 10-4「待办必须带责任人与日期」
+### -ib 入库 / -ob 出库
 
-每个 `.h` 顶部注释块的结构固定为：命名约定（前缀/类型/枚举/权限/取消项）+ 待登记函数清单 +
-待登记枚举值。编码时把清单里的名字逐一变成原型，名字不允许另起。
+```
+-ib --list   -l -a                  当前仓库（或全部）入库记录
+-ib --list   -l -s [关键字]         按关键字筛选
+-ib --add    -a [订单编号] [订单日期] [供应商名称] [货物名称] [货物规格] [货物数量] [货物价格] [入库审查员] [仓库编号?]
+-ib --remove -r [订单编号]
+-ib --change -c [订单编号] [-date|-supplier|-name|-specification|-quantity|-price|-manager|-warehouse 新值] ...
+-ib --check  -C [订单编号1] [订单编号2] ...
+```
 
----
+`-ob` 参数位置相同，只是第 3 个字段为 `[客户用户名]`、第 8 个为 `[出库审查员]`，并多一个 `[收货地址]`（在审查员之后）：
 
-## 六、落地时要同步的地方
+```
+-ob --add    -a [订单编号] [订单日期] [客户用户名] [货物名称] [货物规格] [货物数量] [货物价格] [出库审查员] [收货地址] [仓库编号?]
+-ob --change -c [订单编号] [-date|-customer|-name|-specification|-quantity|-price|-manager|-destination|-warehouse 新值] ...
+```
 
-- [ ] 头文件卫哨：本骨架用 `WMS_文件名大写_H`，迁移时逐个核对
-- [ ] `#include` 路径：本骨架用 `../common/x.h` 相对路径；若 `tasks.json` 已加 `-I.`，可改平铺写法
-- [ ] `.vscode/tasks.json` 的源文件列表与 `-o` 输出名
-- [ ] `.vscode/launch.json` 的 `program`
-- [ ] 全仓 `grep` 旧名：`page_manage`、`sysconf`、`error_handle`、`utils`、`warehouseSYS`
-- [ ] README 与文档里的旧文件名
-- [ ] 批量改名**不升** `@version`；只有接口签名变化才升主版本（规范第十节）
-- [ ] 改完跑一次 `clang-format -i`（规范第九节配置）
+末尾的 `[仓库编号]` 只在当前仓库为空（如访客、未设仓库的管理员）时需要，绑定了当前仓库的身份由系统自动填入。`--check` 一次可给多个订单编号，逐个输出成功 / 失败；订单不存在或不属于当前仓库时提示失败。
+
+### -s 库存
+
+```
+-s --list   -l -a                  全部商品
+-s --list   -l -s [关键字]         按关键字筛选
+-s --list   -l -e                  超上下限（预警）商品
+-s --add    -a [商品编号] [商品名称] [商品规格] [商品数量] [预警下限] [预警上限] [商品成本] [商品单价] [商品位置]
+-s --remove -r [商品编号]
+-s --change -c [商品编号] [-name|-specification|-quantity|-low_limit|-high_limit|-purchase_price|-selling_price|-location 新值] ...
+-s --check  -C [文件路径]          核对，结果写入 temp/differ.csv
+-s --check  -C -c [文件路径]       核对并按实际数量更新库存
+-s --shelf  -s --on  [商品编号...]  上架
+-s --shelf  -s --off [商品编号...]  下架
+```
+
+校验文件格式：首行为表头，第一列商品编号、第二列实际数量；只核对属于当前仓库的商品，编码不存在的行跳过。
+
+### -rp 报表（统计范围均为当前仓库）
+
+```
+-rp --stock                          库存报表
+-rp --order [开始日期] [结束日期]    订单报表
+-rp --goods [开始日期] [结束日期]    商品报表
+```
+
+日期格式 `YYYY-MM-DD`，区间为闭区间。字段口径：库存成本、库存市值、潜在毛利按 `stockitem.csv` 数量 × 进价 / 售价得出；周转率 = 出库量 ÷ 当前库存（保留两位小数，库存为 0 记 0.00）；利润 = 出库量 ×（售价 - 成本）。商品报表按"货物名称 + 规格"匹配订单行，并把结果写入 `temp/goods_report.csv`。
+
+### -bk 备份（仅管理员）
+
+```
+-bk --list   -l               列出 backup/ 下全部备份目录
+-bk --save   -s               生成一份新备份
+-bk --remove -r [备份目录名]   删除指定备份
+-bk --load   -L [备份目录名]   用指定备份覆盖 csv/ 下的全部表
+```
+
+## 六、可视化菜单
+
+`--visionable` / `--test` 进入后，主菜单提供 7 个页面：仓库信息管理、库存管理、入库订单管理、出库订单管理、报表统计、用户与权限、数据与备份；`0` 退出进程。
+
+| 页面 | 菜单项 |
+|---|---|
+| 仓库信息管理 | 1 查看全部仓库 / 2 查看含关键字的仓库 / 3 录入新仓库 / 4 修改仓库信息 / 5 删除仓库 / 6 设定当前仓库 / 0 返回 |
+| 库存管理 | 1 查询全部商品 / 2 关键字查找商品 / 3 查询超上下限的商品 / 4 录入新商品 / 5 修改商品信息 / 6 删除商品 / 7 核对库存信息 / 8 从其他文件更新商品库存数量 / 9 上架商品 / 10 下架商品 / 0 返回 |
+| 入库订单管理 | 1 查询全部 / 2 关键字查询 / 3 录入 / 4 修改 / 5 删除 / 6 确认未验收的入库记录 / 0 返回 |
+| 出库订单管理 | 1 查询全部 / 2 关键字查询 / 3 录入 / 4 修改 / 5 删除 / 6 审核出库申请 / 0 返回 |
+| 报表统计 | 1 库存报表 / 2 订单报表 / 3 商品报表 / 0 返回 |
+| 用户与权限 | 1 设置为访客 / 2 设置为管理员 / 3 设置为仓库管理员 / 4 设置为仓库审核员 / 5 查看仓库管理员密码 / 6 查看仓库审核员密码 / 0 返回 |
+| 数据与备份 | 1 查看所有备份 / 2 恢复到备份 / 3 保存当前为备份 / 4 删除指定备份 / 0 返回 |
+
+录入类流程中随时输入 `<-`（`WMS_BACK`）可放弃当前操作并返回菜单（由 `VISION_INPUT` 宏判断后 `break`）。删除、上下架、更新数量、覆盖恢复等操作会先显示目标信息并要求输入 `y` 确认。
+
+## 七、分层与命名约定
+
+- **装配层** `main.c`：只做命令行解析、页面切换与调用编排；不直接读写 CSV。
+- **业务层** `biz/`：每个模块一个 `.h/.c`，统一以"整表 `csv_load` → 内存 `Table` 修改 → `csv_save`"的方式落盘；对外函数返回 `ERR_*`（0 成功、负值失败），用行下标的查询函数以负数表示失败（`-1` 未找到，其余为返回码）。
+- **公共层** `common/`：不含业务概念；`types.h` 收纳跨模块共享类型，`config.h` 只放编译期常量，文件路径宏统一在 `config.h`。
+
+前缀账本：
+
+| 前缀 | 模块 / 含义 | 代表符号 |
+|---|---|---|
+| `wh_` | 仓库 | `wh_add`、`wh_search_code`、`enum WarehouseCol` |
+| `st_` | 库存 | `st_scan`、`st_adjust`、`enum StockItemCol` |
+| `ib_` | 入库 | `ib_create`、`ib_list_unchecked`、`enum InboundCol` |
+| `ob_` | 出库 | `ob_create`、`ob_check`、`enum OntboundCol` |
+| `rp_` | 报表 | `rp_print_stock` |
+| `bak_` | 备份 | `bak_create`、`bak_load` |
+| `user_` | 身份 | `user_encipher`、`user_login`、`user_check`、`enum USER` |
+| `csv_` `table_` `str_` `num_` `date_` `log_` `err_` `menu_` | 公共层 | `csv_load`、`table_print_all`、`str_copy`、`num_parse_int`、`date_parse`、`log_save`、`err_print`、`menu_print_main` |
+| `ERR_` `WMS_` `USR_` | 域前缀，不归模块 | `ERR_OK`、`WMS_MAX_LINES`、`USR_KEEPER` |
+
+其它约定：类型用 PascalCase（`Warehouse`、`InboundNote`、`Table`），枚举值用模块前缀大写（`IB_CODE`、`ST_QUANTITY`、`USR_ADMIN`），宏全大写（`WMS_CODE_LEN`、`WMS_BACK`）；文件内静态函数用 `s_` 前缀（`s_is_in_warehouse`、`s_set_warehouse_code`），文件内静态数据用 `g_` 前缀（`log.c` 的 `g_log_fp`）；每个函数上方用 `@brief` / `@param` / `@return` / `@note` 注释块说明行为与返回码。
+
+## 八、已知限制与待完成
+
+- 入库、出库审核（`ib_check` / `ob_check`）只把"是否审批"改成"是"：不会增加或扣减 `stockitem.csv` 的库存数量，出库也不校验库存是否充足。库存数量目前只能通过录入、修改或核对更新（`st_adjust`）变动。
+- 删除仓库、删除商品、删除订单不做级联或引用检查（例如删除仓库后其库存与订单仍在表中）。
+- 字符串复制 `str_copy` 本身没有容量参数；当前通过可视化输入缓冲上限 63 字节、命令行参数长度校验（不超过 63 字节）以及表格单元格按 `WMS_TABLE_LEN - 1` 截断来避免越界。
+- 备份、备份列表与恢复依赖 Windows 的 `mkdir / copy / dir / rmdir`；备份目录名由秒级时间戳生成，备份名未做格式校验就拼进 shell 命令；恢复会直接覆盖当前 `csv/`，不预先备份。
+- 报表只实现了库存、订单、商品三种，需求 F 中的盘点报表、绩效报表没有实现。
+- 命令行 `-ib / -ob --change -warehouse` 对绑定了当前仓库的身份不生效（`ib_update` / `ob_update` 会用当前仓库覆盖）。
+- 程序没有调用控制台代码页设置函数，中文输出依赖运行环境默认的 936 代码页。
