@@ -554,7 +554,7 @@ void s_console_parse(int argc, char *argv[])
                 printf("--add                       添加入库记录\n");
                 printf("--remove                    删除入库记录\n");
                 printf("--change                    更改入库记录\n");
-                printf("--check [订单编号...]       审核入库记录\n");
+                printf("--check [订单编号...]       审核入库记录(通过后增加库存)\n");
                 printf("\n分别可以缩写成 -l -a -r -c -C\n");
             }
         } else if (str_cmp(argv[2], "--list") == 0 || str_cmp(argv[2], "-l") == 0) {
@@ -746,10 +746,17 @@ void s_console_parse(int argc, char *argv[])
                     int row = ib_search_code(argv[i], warehouse_code);
                     if (row < 0) {
                         printf("入库订单 %s 审核失败(不存在或不在当前仓库)\n", argv[i]);
-                    } else if (ib_check(row, warehouse_code) != ERR_OK) {
-                        printf("入库订单 %s 审核失败\n", argv[i]);
                     } else {
-                        printf("入库订单 %s 审核成功\n", argv[i]);
+                        int rc = ib_check(row, warehouse_code);
+                        if (rc == ERR_OK) {
+                            printf("入库订单 %s 审核成功\n", argv[i]);
+                        } else if (rc == ERR_BAD_STATE) {
+                            printf("入库订单 %s 审核失败(该订单已审核)\n", argv[i]);
+                        } else if (rc == ERR_NOT_FOUND) {
+                            printf("入库订单 %s 审核失败(库存中无对应商品)\n", argv[i]);
+                        } else {
+                            printf("入库订单 %s 审核失败\n", argv[i]);
+                        }
                     }
                 }
             }
@@ -767,7 +774,7 @@ void s_console_parse(int argc, char *argv[])
                 printf("--add                       添加出库记录\n");
                 printf("--remove                    删除出库记录\n");
                 printf("--change                    更改出库记录\n");
-                printf("--check [订单编号...]       审核出库记录\n");
+                printf("--check [订单编号...]       审核出库记录(通过后扣减库存)\n");
                 printf("\n分别可以缩写成 -l -a -r -c -C\n");
             }
         } else if (str_cmp(argv[2], "--list") == 0 || str_cmp(argv[2], "-l") == 0) {
@@ -963,10 +970,19 @@ void s_console_parse(int argc, char *argv[])
                     int row = ob_search_code(argv[i], warehouse_code);
                     if (row < 0) {
                         printf("出库订单 %s 审核失败(不存在或不在当前仓库)\n", argv[i]);
-                    } else if (ob_check(row, warehouse_code) != ERR_OK) {
-                        printf("出库订单 %s 审核失败\n", argv[i]);
                     } else {
-                        printf("出库订单 %s 审核成功\n", argv[i]);
+                        int rc = ob_check(row, warehouse_code);
+                        if (rc == ERR_OK) {
+                            printf("出库订单 %s 审核成功\n", argv[i]);
+                        } else if (rc == ERR_BAD_STATE) {
+                            printf("出库订单 %s 审核失败(该订单已审核)\n", argv[i]);
+                        } else if (rc == ERR_NOT_FOUND) {
+                            printf("出库订单 %s 审核失败(库存中无对应商品)\n", argv[i]);
+                        } else if (rc == ERR_STOCK_SHORT) {
+                            printf("出库订单 %s 审核失败(库存不足)\n", argv[i]);
+                        } else {
+                            printf("出库订单 %s 审核失败\n", argv[i]);
+                        }
                     }
                 }
             }
@@ -2105,19 +2121,7 @@ void s_vision_system(void)
                 } else {
                     str_copy(ib_note.warehouse_code, warehouse_code, 0, -1);
                 }
-                VISION_INPUT(input, WMS_BACK, "请输入是否审批(y / n):")
-                while (1) {
-                    if (str_cmp(input, "y") == 0) {
-                        ib_note.is_checked = 1;
-                        break;
-                    } else if (str_cmp(input, "n") == 0) {
-                        ib_note.is_checked = 0;
-                        break;
-                    } else {
-                        s_vision_input(input, sizeof(input), "只能输入 y 或 n, 请重新输入是否审批(y / n):");
-                        continue;
-                    }
-                }
+                ib_note.is_checked = 0; // 审批状态由 ib_update 保留原值
                 ib_update(ib_search_code(ib_note.code, warehouse_code), &ib_note, warehouse_code);
                 printf("更改完毕!\n");
                 printf("\n更改后信息为如下:\n");
@@ -2164,11 +2168,18 @@ void s_vision_system(void)
                     int row = ib_search_code(input, warehouse_code);
                     if (row < 0) {
                         printf("无此编号\n");
-                    } else if (ib_check(row, warehouse_code) == ERR_OK) {
-                        printf("\n审核通过!\n");
-                        ib_find(row, warehouse_code);
                     } else {
-                        printf("\n审核失败\n");
+                        int rc = ib_check(row, warehouse_code);
+                        if (rc == ERR_OK) {
+                            printf("\n审核通过!\n");
+                            ib_find(row, warehouse_code);
+                        } else if (rc == ERR_BAD_STATE) {
+                            printf("\n审核失败: 该订单已审核\n");
+                        } else if (rc == ERR_NOT_FOUND) {
+                            printf("\n审核失败: 库存中无对应商品\n");
+                        } else {
+                            printf("\n审核失败\n");
+                        }
                     }
                 }
                 system("pause");
@@ -2364,19 +2375,7 @@ void s_vision_system(void)
                 } else {
                     str_copy(ob_note.warehouse_code, warehouse_code, 0, -1);
                 }
-                VISION_INPUT(input, WMS_BACK, "请输入是否审批(y / n):")
-                while (1) {
-                    if (str_cmp(input, "y") == 0) {
-                        ob_note.is_checked = 1;
-                        break;
-                    } else if (str_cmp(input, "n") == 0) {
-                        ob_note.is_checked = 0;
-                        break;
-                    } else {
-                        s_vision_input(input, sizeof(input), "只能输入 y 或 n, 请重新输入是否审批(y / n):");
-                        continue;
-                    }
-                }
+                ob_note.is_checked = 0; // 审批状态由 ob_update 保留原值
                 ob_update(ob_search_code(ob_note.code, warehouse_code), &ob_note, warehouse_code);
                 printf("更改完毕!\n");
                 printf("\n更改后信息为如下:\n");
@@ -2423,11 +2422,20 @@ void s_vision_system(void)
                     int row = ob_search_code(input, warehouse_code);
                     if (row < 0) {
                         printf("无此编号\n");
-                    } else if (ob_check(row, warehouse_code) == ERR_OK) {
-                        printf("\n审核通过!\n");
-                        ob_find(row, warehouse_code);
                     } else {
-                        printf("\n审核失败\n");
+                        int rc = ob_check(row, warehouse_code);
+                        if (rc == ERR_OK) {
+                            printf("\n审核通过!\n");
+                            ob_find(row, warehouse_code);
+                        } else if (rc == ERR_BAD_STATE) {
+                            printf("\n审核失败: 该订单已审核\n");
+                        } else if (rc == ERR_NOT_FOUND) {
+                            printf("\n审核失败: 库存中无对应商品\n");
+                        } else if (rc == ERR_STOCK_SHORT) {
+                            printf("\n审核失败: 库存不足\n");
+                        } else {
+                            printf("\n审核失败\n");
+                        }
                     }
                 }
                 system("pause");

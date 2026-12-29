@@ -9,7 +9,8 @@
  *          （查询全部商品、关键字查找商品、查询超上下限的商品、录入新商品、修改商品信息、
  *          删除商品、核对库存信息、从其他文件更新商品库存数量、上架商品、下架商品）
  *          都落在这张表上。
- *          与入库、出库的分工：单据、日期与审核流程归 ib_、ob_ 模块，目前审核不联动库存；
+ *          与入库、出库的分工：单据、日期与审核流程归 ib_、ob_ 模块，审核通过时由
+ *          ib_check / ob_check 调用 st_adjust_quantity 按货物名称与规格增减库存；
  *          库存数量只由本模块维护，"从其他文件更新商品库存数量" 先由 st_scan 生成差异文件
  *          （路径由调用方传入，命令行用 temp/differ.csv），再由 st_adjust 按差异文件改写数量。
  *          上架、下架不另立两个函数，同用 st_update_shelved(row, is_shelved)：
@@ -51,5 +52,6 @@ int st_search_code(const char *code, const char *warehouse_code);
 int st_warn(const char *warehouse_code);
 int st_scan(const char *src_scan_csvfile, const char *dest_differ_csvfile, const char *warehouse_code);
 int st_adjust(const char *dest_differ_csvfile, const char *warehouse_code);
+int st_adjust_quantity(const char *name, const char *specification, int delta, const char *warehouse_code);
 
 #endif /* WMS_STOCK_H */

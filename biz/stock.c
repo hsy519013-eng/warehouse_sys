@@ -532,3 +532,64 @@ int st_adjust(const char *dest_differ_csvfile, const char *warehouse_code)
     csv_free(&stock);
     return rc;
 }
+
+/**
+ * @brief  按商品名称与规格调整指定仓库中该商品的数量。
+ * @param[in]  name             商品名称，不可为 NULL
+ * @param[in]  specification    商品规格，不可为 NULL
+ * @param[in]  delta            数量变化量（正数增加、负数减少）
+ * @param[in]  warehouse_code   所属仓库编号，不可为 NULL
+ * @return  ERR_OK 成功；ERR_NULL_PTR 参数为空；ERR_INVALID_ARG 现有数量解析失败；
+ *          ERR_NOT_FOUND 该仓库中无对应商品；ERR_STOCK_SHORT 调整后数量小于 0；
+ *          ERR_OVERFLOW 调整后数量超过上限；ERR_NO_MEM 表分配失败；
+ *          其余为 csv_load / csv_save 返回码
+ * @note    在 ST_WAREHOUSE_CODE、ST_NAME、ST_SPECIFICATION 同时匹配的行上改写 ST_QUANTITY；
+ *          名称与规格在同一仓库内重复时只调整第一条；审核过账由 ib_check / ob_check 调用。
+ */
+int st_adjust_quantity(const char *name, const char *specification, int delta, const char *warehouse_code)
+{
+    if (name == NULL || specification == NULL || warehouse_code == NULL) {
+        return ERR_NULL_PTR;
+    }
+    Table *table = (Table *)malloc(sizeof(Table));
+    if (table == NULL) {
+        return ERR_NO_MEM;
+    }
+    int rc = csv_load(table, WMS_SIFILE_PATH);
+    if (rc != ERR_OK) {
+        csv_free(&table);
+        return rc;
+    }
+    int stock_row = -1;
+    for (int i = 0; i < table->data_row; i++) {
+        if (s_is_in_warehouse(table, i, warehouse_code) &&
+            str_cmp(table->td[i][ST_NAME], name) == 0 &&
+            str_cmp(table->td[i][ST_SPECIFICATION], specification) == 0) {
+            stock_row = i;
+            break;
+        }
+    }
+    if (stock_row < 0) {
+        csv_free(&table);
+        return ERR_NOT_FOUND;
+    }
+    int quantity = 0;
+    rc = num_parse_int(table->td[stock_row][ST_QUANTITY], &quantity);
+    if (rc != ERR_OK) {
+        csv_free(&table);
+        return rc;
+    }
+    long long new_quantity = (long long)quantity + delta;
+    if (new_quantity < 0) {
+        csv_free(&table);
+        return ERR_STOCK_SHORT;
+    }
+    if (new_quantity > WMS_NUM_HIGH_LIMIT(int)) {
+        csv_free(&table);
+        return ERR_OVERFLOW;
+    }
+    str_format(table->td[stock_row][ST_QUANTITY], WMS_TABLE_LEN, "%d", (int)new_quantity);
+    rc = csv_save(table, WMS_SIFILE_PATH);
+    csv_free(&table);
+    return rc;
+}

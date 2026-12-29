@@ -4,9 +4,10 @@
  * @author  赵敏
  * @date    2026-12-04
  * @version 1.0.0
- * @note    本模块用 ob_ 前缀，登记函数见下方原型：出库单增删改查、审核（ob_check，只把
- *          OB_IS_CHECKED 改为「是」）、未审批列表（ob_list_unchecked，无记录返回 -1）。
- *          审核目前不扣减库存，「拣货」「发货」等后续状态尚未实现。
+ * @note    本模块用 ob_ 前缀，登记函数见下方原型：出库单增删改查、审核（ob_check，把
+ *          OB_IS_CHECKED 改为「是」并按货物名称与规格扣减库存）、未审批列表
+ *          （ob_list_unchecked，无记录返回 -1）。
+ *          审核通过时联动库存，「拣货」「发货」等后续状态尚未实现。
  *          warehouse_code 为 NULL 时，列表/查找/删改/审核不限制仓库；ob_create 沿用
  *          单据自带的仓库编号，非 NULL 时才用参数覆盖。
  */

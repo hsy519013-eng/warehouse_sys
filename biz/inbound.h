@@ -4,9 +4,10 @@
  * @author  赵敏
  * @date    2026-12-04
  * @version 1.0.0
- * @note    本模块用 ib_ 前缀，登记函数见下方原型：入库单增删改查、审核（ib_check，只把
- *          IB_IS_CHECKED 改为「是」）、未审批列表（ib_list_unchecked，无记录返回 -1）。
- *          审核目前不联动库存，上架由 stock 模块的 st_update_shelved 完成。
+ * @note    本模块用 ib_ 前缀，登记函数见下方原型：入库单增删改查、审核（ib_check，把
+ *          IB_IS_CHECKED 改为「是」并按货物名称与规格增加库存）、未审批列表
+ *          （ib_list_unchecked，无记录返回 -1）。
+ *          审核通过时联动库存，上架由 stock 模块的 st_update_shelved 完成。
  *          warehouse_code 为 NULL 时，列表/查找/删改/审核不限制仓库；ib_create 沿用
  *          单据自带的仓库编号，非 NULL 时才用参数覆盖。
  */

@@ -4,8 +4,8 @@
  * @author  赵敏
  * @date    2026-12-04
  * @version 1.0.0
- * @note    本文件包含 stock.h 但目前没有调用任何 st_ 函数：入库审核（ib_check）只改写
- *          单据的 IB_IS_CHECKED 列，尚未联动库存数量，过账逻辑留待后续实现。
+ * @note    本文件包含 stock.h 并在入库审核（ib_check）通过时调用 st_adjust_quantity 增加
+ *          库存，属规范（五）6 允许的「被调模块的头」依赖。
  */
 
 #include "inbound.h"
@@ -20,6 +20,7 @@
 #include "../common/error_code.h"
 #include "../common/error_msg.h"
 #include "../common/log.h"
+#include "../common/num.h"
 #include "../common/str.h"
 #include "../common/table.h"
 #include "stock.h"
@@ -150,7 +151,8 @@ int ib_remove(int row, const char *warehouse_code)
  *                             ib_note->warehouse_code；NULL 时不限制仓库
  * @return  ERR_OK 成功；ERR_NULL_PTR 参数为空；ERR_INVALID_ARG row 越界；
  *          ERR_NOT_FOUND 该行不属于指定仓库；ERR_NO_MEM 表分配失败；其余为 csv_load 返回码
- * @note    先校验 row 与仓库归属，整行重写后由 csv_save 覆盖写回。
+ * @note    先校验 row 与仓库归属，审批状态保持原值（审核只能经 ib_check），整行重写后
+ *          由 csv_save 覆盖写回。
  */
 int ib_update(int row, InboundNote *ib_note, const char *warehouse_code)
 {
@@ -174,6 +176,7 @@ int ib_update(int row, InboundNote *ib_note, const char *warehouse_code)
         csv_free(&table);
         return ERR_NOT_FOUND;
     }
+    ib_note->is_checked = str_cmp(table->td[row][IB_IS_CHECKED], "是") == 0 ? 1 : 0;
     if (warehouse_code != NULL) {
         str_copy(ib_note->warehouse_code, warehouse_code, 0, -1);
     }
@@ -190,12 +193,16 @@ int ib_update(int row, InboundNote *ib_note, const char *warehouse_code)
 }
 
 /**
- * @brief  按数据行下标把入库记录的审批状态置为已审批（「是」）。
+ * @brief  按数据行下标审核入库单：审批状态置为「是」，并按货物名称与规格增加所属仓库库存。
  * @param[in]  row             数据行下标（0 起，不含表头）
  * @param[in]  warehouse_code  仓库编号；非 NULL 时该行必须属于该仓库，NULL 时不限制仓库
- * @return  ERR_OK 成功；ERR_INVALID_ARG row 越界；ERR_NOT_FOUND 该行不属于指定仓库；
- *          ERR_NO_MEM 表分配失败；其余为 csv_load / csv_save 返回码
- * @note    只改写 IB_IS_CHECKED 列为「是」，其余列保持原值，整表读改写后保存。
+ * @return  ERR_OK 成功；ERR_INVALID_ARG row 越界或货物数量不是正整数；
+ *          ERR_NOT_FOUND 该行不属于指定仓库，或所属仓库中无对应商品；ERR_BAD_STATE 该单已审核；
+ *          ERR_OVERFLOW 库存数量超过上限；ERR_NO_MEM 表分配失败；
+ *          其余为 csv_load / csv_save 返回码
+ * @note    只改写 IB_IS_CHECKED 列为「是」，其余列保持原值；通过 st_adjust_quantity 按
+ *          IB_NAME、IB_SPECIFICATION、IB_WAREHOUSE_CODE 增加 IB_QUANTITY 件库存；
+ *          单据保存失败时以相反数量回滚库存；已审批的单据不可重复审核。
  */
 int ib_check(int row, const char *warehouse_code)
 {
@@ -216,8 +223,28 @@ int ib_check(int row, const char *warehouse_code)
         csv_free(&table);
         return ERR_NOT_FOUND;
     }
+    if (str_cmp(table->td[row][IB_IS_CHECKED], "是") == 0) {
+        csv_free(&table);
+        return ERR_BAD_STATE;
+    }
+    int quantity = 0;
+    rc = num_parse_int(table->td[row][IB_QUANTITY], &quantity);
+    if (rc != ERR_OK || quantity <= 0) {
+        csv_free(&table);
+        return rc != ERR_OK ? rc : ERR_INVALID_ARG;
+    }
+    rc = st_adjust_quantity(table->td[row][IB_NAME], table->td[row][IB_SPECIFICATION],
+        quantity, table->td[row][IB_WAREHOUSE_CODE]);
+    if (rc != ERR_OK) {
+        csv_free(&table);
+        return rc;
+    }
     str_copy(table->td[row][IB_IS_CHECKED], "是", 0, -1);
     rc = csv_save(table, WMS_IBFILE_PATH);
+    if (rc != ERR_OK) {
+        st_adjust_quantity(table->td[row][IB_NAME], table->td[row][IB_SPECIFICATION],
+            -quantity, table->td[row][IB_WAREHOUSE_CODE]);
+    }
     csv_free(&table);
     return rc;
 }
